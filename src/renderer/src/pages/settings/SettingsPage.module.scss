@@ -17,18 +17,54 @@
   display: flex;
   flex-direction: column;
   gap: 5px;
+  overflow: hidden;
   padding: 12px 10px;
   border-right: 0.5px solid var(--color-border);
   background: color-mix(in srgb, var(--color-background-soft) 55%, var(--color-background));
+  transition:
+    width 180ms ease,
+    flex-basis 180ms ease,
+    padding 180ms ease;
+}
+
+.menuHeader {
+  min-height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 2px 2px 8px 10px;
 }
 
 .menuTitle {
-  padding: 4px 10px 9px;
+  min-width: 0;
+  flex: 1;
   color: var(--color-text-3);
   font-size: 10px;
   font-weight: 650;
   text-transform: uppercase;
   letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.menuToggle {
+  width: 26px;
+  height: 26px;
+  flex: 0 0 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  color: var(--color-text-3);
+  background: transparent;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--color-text-1);
+    background: var(--color-background-soft);
+  }
 }
 
 .menuItem {
@@ -53,6 +89,43 @@
 
   &.active {
     border-color: var(--color-border);
+  }
+}
+
+.menuIcon {
+  flex: 0 0 auto;
+  display: inline-flex;
+}
+
+.menuLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.menu.menuCollapsed {
+  width: 54px;
+  flex-basis: 54px;
+  padding-inline: 8px;
+
+  .menuHeader {
+    justify-content: center;
+    padding-inline: 0;
+  }
+
+  .menuTitle {
+    display: none;
+  }
+
+  .menuItem {
+    justify-content: center;
+    gap: 0;
+    padding-inline: 0;
+  }
+
+  .menuLabel {
+    display: none;
   }
 }
 
@@ -163,6 +236,59 @@
 
 .apiHostInput {
   width: 300px;
+}
+
+.apiKeyInput {
+  width: 220px;
+  max-width: 100%;
+}
+
+.usageBar {
+  width: 200px;
+  max-width: 100%;
+}
+
+.modelRowSelect {
+  width: 320px;
+  max-width: 100%;
+}
+
+.modelSelect {
+  :global(.ant-select-selector) {
+    min-height: 48px !important;
+    align-items: center;
+  }
+
+  :global(.ant-select-selection-item) {
+    line-height: normal !important;
+  }
+}
+
+.modelOption {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-block: 3px;
+  line-height: 1.25;
+}
+
+.modelOptionName {
+  overflow: hidden;
+  color: var(--color-text-1);
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.modelOptionPrice {
+  overflow: hidden;
+  color: var(--color-text-3);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .modelFilterInput {
@@ -358,6 +484,53 @@
 
   .wideControl {
     width: 210px;
+  }
+
+  .modelRowSelect {
+    width: 280px;
+  }
+}
+
+@media (max-width: 760px) {
+  .menu {
+    width: 156px;
+    flex-basis: 156px;
+    padding-inline: 7px;
+  }
+
+  .menuItem {
+    gap: 7px;
+    padding-inline: 8px;
+    font-size: 12px;
+  }
+
+  .settingContainer {
+    padding-inline: 12px;
+  }
+
+  .settingRow {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 9px;
+  }
+
+  .settingControl {
+    max-width: 100%;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+  }
+
+  .selectW200,
+  .inputW300,
+  .promptSelect,
+  .apiHostInput,
+  .wideControl,
+  .compactControl,
+  .durationControl,
+  .apiKeyInput,
+  .usageBar,
+  .modelRowSelect {
+    width: 100%;
   }
 }
 

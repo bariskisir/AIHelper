@@ -96,6 +96,8 @@ export default {
     startMinimizedDescription:
       "Démarrez l'application cachée dans la zone de notification au lieu d'afficher sa fenêtre.",
     title: 'Paramètres',
+    collapseMenu: 'Réduire le menu',
+    expandMenu: 'Développer le menu',
     general: 'Général',
     provider: 'AI',
     aiService: 'Service d’IA',
@@ -133,6 +135,28 @@ export default {
     connected: 'Connecté',
     refresh: 'Actualiser',
     providers: { chatgpt: 'ChatGPT' },
+    aiProviderBaseUrl: 'URL de base de l’API',
+    aiProviderBaseUrlDescription:
+      'Point de terminaison compatible OpenAI utilisé pour les requêtes.',
+    aiProviderApiKey: 'Clé API',
+    aiProviderName: 'Nom du fournisseur',
+    apiKeyConnected: 'Clé API enregistrée.',
+    apiKeyMissing: 'Ajoutez une clé API pour charger les modèles.',
+    aiProviderBalance: 'Solde',
+    aiProviderBalanceDescription: 'Crédit restant signalé par le fournisseur.',
+    textModel: 'Modèle texte',
+    textModelDescription: 'Modèle utilisé pour les analyses de texte.',
+    imageModel: 'Modèle image',
+    imageModelDescription: 'Modèle utilisé pour les analyses d’images.',
+    useTextModelForImage: 'Utiliser aussi le modèle texte pour les images',
+    useTextModelForImageDescription:
+      'Les analyses d’images utilisent le modèle texte ; le sélecteur de modèle d’image est désactivé.',
+    noModels: 'Aucun modèle chargé',
+    noModelsDescription:
+      'Enregistrez une clé API ou actualisez pour charger le catalogue de modèles.',
+    addAiProvider: 'Ajouter un fournisseur',
+    deleteAiProviderConfirm: 'Supprimer ce fournisseur et sa clé API enregistrée ?',
+    aiProviderDeleted: 'Fournisseur IA supprimé.',
     chatGptAccount: 'Compte ChatGPT',
     chatGptNotSignedIn: 'Connectez-vous pour utiliser les modèles ChatGPT.',
     signIn: 'Se connecter',
@@ -230,5 +254,9 @@ export default {
     translationDetails: 'Erreur de traduction: {{details}}',
     chatGptRequired:
       'Veuillez vous connecter à ChatGPT dans les Paramètres pour commencer le scan.',
+    aiProviderKeyRequired:
+      'Ajoutez une clé API pour le fournisseur sélectionné dans les paramètres pour commencer l’analyse.',
+    aiProviderModelRequired:
+      'Sélectionnez un modèle pour le fournisseur choisi dans les paramètres pour commencer l’analyse.',
   },
 } as const

@@ -6,7 +6,6 @@ import { randomUUID } from 'node:crypto'
 import { mkdir, readdir, readFile, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
-  AI_PROVIDERS,
   type AppSettings,
   type AppSettingsPatch,
   SCAN_MODES,
@@ -22,8 +21,8 @@ import { parsePersistedSettings, settingsSchema } from '../settingsSchema'
 const sessionItemSchema = z.object({
   id: z.uuid(),
   scanMode: z.enum(SCAN_MODES),
-  provider: z.enum(AI_PROVIDERS),
-  model: z.string().min(1).max(100),
+  provider: z.string().trim().min(1).max(100),
+  model: z.string().min(1).max(200),
   thinkingLevel: z.enum(THINKING_LEVELS),
   verbosity: z.enum(VERBOSITY_LEVELS),
   systemPromptPreset: z.string().max(100),
@@ -114,6 +113,7 @@ export default class StorageService {
           updatedAt: doc.updatedAt,
           hasItem: !!doc.item,
           preview: preview || doc.title,
+          scanMode: doc.item?.scanMode ?? null,
         }
         return summary
       }),

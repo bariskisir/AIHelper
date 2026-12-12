@@ -5,7 +5,7 @@
 <h1 align="center">AIHelper</h1>
 
 <p align="center">
-  AI-powered text and image analysis with ChatGPT.
+  AI-powered text and image analysis with ChatGPT, OpenRouter, DeepSeek, and custom OpenAI-compatible providers.
 </p>
 
 <p align="center">

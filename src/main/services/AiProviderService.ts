@@ -1,10 +1,21 @@
 /**
- * Orchestrates AI scan requests through ChatGPT.
+ * Orchestrates AI scan requests through ChatGPT or OpenAI-compatible providers.
  */
 
-import type { AiModel, AppSettings, ScanMode, ThinkingLevel } from '@shared/types'
+import { selectPreferredModelId } from '@shared/providers'
+import {
+  type AiModel,
+  type AiProviderConfig,
+  type AppSettings,
+  DEFAULT_CHATGPT_PROVIDER,
+  type ScanMode,
+  type ThinkingLevel,
+  type VerbosityLevel,
+} from '@shared/types'
 import type ChatGptService from './ChatGptService'
+import type CredentialService from './CredentialService'
 import type LoggerService from './LoggerService'
+import type OpenAiCompatibleService from './OpenAiCompatibleService'
 
 export interface StreamCallbacks {
   onDelta: (delta: string) => void
@@ -14,8 +25,24 @@ export interface StreamCallbacks {
 export default class AiProviderService {
   public constructor(
     private readonly chatGpt: ChatGptService,
+    private readonly openAiCompatible: OpenAiCompatibleService,
+    private readonly credentials: CredentialService,
     private readonly logger: LoggerService,
   ) {}
+
+  /** Resolves the provider selected for scans, falling back to the built-in ChatGPT entry. */
+  public getActiveProvider(settings: AppSettings): AiProviderConfig {
+    return (
+      settings.aiProviders.find((provider) => provider.id === settings.aiProviderId) ??
+      settings.aiProviders[0] ??
+      DEFAULT_CHATGPT_PROVIDER
+    )
+  }
+
+  /** Resolves the identifier of the provider used for scans. */
+  public getActiveProviderId(settings: AppSettings): string {
+    return this.getActiveProvider(settings).id
+  }
 
   /** Resolves the effective system prompt for the scan mode and settings. */
   public resolveSystemPrompt(settings: AppSettings, scanMode: ScanMode): string {
@@ -33,27 +60,59 @@ export default class AiProviderService {
 
   /** Resolves the current AI model for the active provider and scan mode. */
   public resolveModel(settings: AppSettings, scanMode?: ScanMode): string {
-    let model =
-      scanMode === 'text' ? settings.textModel : scanMode === 'image' ? settings.imageModel : ''
-    if (!model || model === 'chatgpt:::') {
-      model = settings.chatGptModel
-    }
+    const provider = this.getActiveProvider(settings)
+    const imageModel = settings.useTextModelForImage ? provider.textModel : provider.imageModel
+    const primary =
+      scanMode === 'text'
+        ? provider.textModel
+        : scanMode === 'image'
+          ? imageModel
+          : provider.textModel || imageModel
+    const fallback = scanMode === 'image' ? provider.textModel : imageModel
+    let model = primary || fallback || ''
     if (model.includes(':::')) {
       model = model.split(':::').pop() || model
     }
     return model.trim()
   }
 
+  /** Resolves a model for a scan, falling back to the loaded provider catalog when unset. */
+  public async resolveModelForScan(settings: AppSettings, scanMode: ScanMode): Promise<string> {
+    const configured = this.resolveModel(settings, scanMode)
+    if (configured) return configured
+    const provider = this.getActiveProvider(settings)
+    if (provider.type === 'chatgpt') {
+      await this.chatGpt.refresh()
+      return this.chatGpt.getState().models[0]?.id ?? ''
+    }
+    const apiKey = await this.credentials.getAiProviderApiKey(provider.id)
+    if (!apiKey) return ''
+    const models = await this.openAiCompatible.fetchModels({
+      providerId: provider.id,
+      baseUrl: provider.baseUrl,
+      apiKey,
+    })
+    return selectPreferredModelId(models)
+  }
+
   /** Resolves the current thinking level. */
   public resolveThinkingLevel(settings: AppSettings, scanMode?: ScanMode): string {
-    const modeThinking =
-      scanMode === 'text'
-        ? settings.textThinkingLevel
-        : scanMode === 'image'
-          ? settings.imageThinkingLevel
-          : ''
-    if (modeThinking) return modeThinking
-    return settings.chatGptThinkingLevel
+    const provider = this.getActiveProvider(settings)
+    if (settings.useTextModelForImage) {
+      return provider.textThinkingLevel || 'low'
+    }
+    if (scanMode === 'text') {
+      return provider.textThinkingLevel || provider.imageThinkingLevel || 'low'
+    }
+    if (scanMode === 'image') {
+      return provider.imageThinkingLevel || provider.textThinkingLevel || 'low'
+    }
+    return provider.textThinkingLevel || 'low'
+  }
+
+  /** Resolves the response verbosity of the active provider. */
+  public resolveVerbosity(settings: AppSettings): VerbosityLevel {
+    return this.getActiveProvider(settings).verbosity
   }
 
   /** Fetches available ChatGPT models. */
@@ -63,7 +122,7 @@ export default class AiProviderService {
   }
 
   /**
-   * Streams a text/image scan through ChatGPT.
+   * Streams a text/image scan through the active provider.
    */
   public async streamScan(
     settings: AppSettings,
@@ -72,25 +131,62 @@ export default class AiProviderService {
     imageDataUrl: string | undefined,
     callbacks: StreamCallbacks,
   ): Promise<string> {
+    const provider = this.getActiveProvider(settings)
     const systemPrompt = this.resolveSystemPrompt(settings, scanMode)
-    const model = this.resolveModel(settings, scanMode)
-    const thinkingLevel = (this.resolveThinkingLevel(settings, scanMode) || 'low') as ThinkingLevel
+    const thinkingLevel = this.resolveThinkingLevel(settings, scanMode) || 'low'
 
     this.logger.info('AiProviderService', 'Starting scan stream', {
+      provider: provider.id,
+      providerType: provider.type,
       scanMode,
-      model,
+      model: this.resolveModel(settings, scanMode),
       thinkingLevel,
       hasImage: !!imageDataUrl,
     })
 
-    return this.chatGpt.streamScan(
-      systemPrompt,
-      userInput,
-      imageDataUrl ? extractBase64(imageDataUrl) : undefined,
-      model,
-      thinkingLevel,
-      settings.chatGptVerbosity,
-      settings.chatGptServiceTier,
+    if (provider.type === 'chatgpt') {
+      return this.chatGpt.streamScan(
+        systemPrompt,
+        userInput,
+        imageDataUrl ? extractBase64(imageDataUrl) : undefined,
+        this.resolveModel(settings, scanMode),
+        thinkingLevel as ThinkingLevel,
+        provider.verbosity,
+        provider.serviceTier,
+        callbacks.onDelta,
+        callbacks.signal,
+      )
+    }
+
+    const apiKey = await this.credentials.getAiProviderApiKey(provider.id)
+    if (!apiKey) {
+      throw new Error(`Configure an API key for ${provider.name} in Settings.`)
+    }
+    let model = this.resolveModel(settings, scanMode)
+    if (!model) {
+      const models = await this.openAiCompatible.fetchModels({
+        providerId: provider.id,
+        baseUrl: provider.baseUrl,
+        apiKey,
+      })
+      model = selectPreferredModelId(models)
+    }
+    if (!model) {
+      throw new Error(`Select a model for ${provider.name} in Settings.`)
+    }
+    return this.openAiCompatible.streamScan(
+      {
+        providerId: provider.id,
+        baseUrl: provider.baseUrl,
+        apiKey,
+      },
+      {
+        systemPrompt,
+        userInput,
+        imageDataUrl,
+        model,
+        thinkingLevel,
+      },
       callbacks.onDelta,
       callbacks.signal,
     )

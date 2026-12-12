@@ -31,12 +31,24 @@ const api: AiHelperApi = {
   bootstrap: () => ipcRenderer.invoke(IpcChannel.AppBootstrap),
   /** Atomically merges validated application settings fields. */
   saveSettings: (patch) => ipcRenderer.invoke(IpcChannel.SettingsSave, patch),
-  /** Validates, encrypts, and persists a provider API key. */
+  /** Validates and persists a provider API key. */
   saveApiKey: (apiKey) => ipcRenderer.invoke(IpcChannel.CredentialsSave, apiKey),
-  /** Decrypts the saved API key for the explicit settings credential field. */
+  /** Reads the saved API key for the explicit settings credential field. */
   getApiKey: () => ipcRenderer.invoke(IpcChannel.CredentialsGet),
-  /** Removes the encrypted API key. */
+  /** Removes the saved API key. */
   deleteApiKey: () => ipcRenderer.invoke(IpcChannel.CredentialsDelete),
+  /** Validates and persists one OpenAI-type provider API key. */
+  saveAiProviderApiKey: (providerId, apiKey) =>
+    ipcRenderer.invoke(IpcChannel.AiProviderKeySave, providerId, apiKey),
+  /** Reads one OpenAI-type provider API key when settings explicitly asks for it. */
+  getAiProviderApiKey: (providerId) => ipcRenderer.invoke(IpcChannel.AiProviderKeyGet, providerId),
+  /** Removes one OpenAI-type provider API key. */
+  deleteAiProviderApiKey: (providerId) =>
+    ipcRenderer.invoke(IpcChannel.AiProviderKeyDelete, providerId),
+  /** Fetches models and balance for one OpenAI-type provider. */
+  refreshAiProvider: (providerId) => ipcRenderer.invoke(IpcChannel.AiProviderRefresh, providerId),
+  /** Deletes one custom AI provider and its saved credentials. */
+  deleteAiProvider: (providerId) => ipcRenderer.invoke(IpcChannel.AiProviderDelete, providerId),
   /** Initiates ChatGPT OAuth sign-in flow. */
   signInChatGpt: () => ipcRenderer.invoke('chatgpt:sign-in'),
   /** Signs out and clears ChatGPT tokens. */

@@ -10,6 +10,7 @@ export default {
     delete: 'Delete',
     edit: 'Edit',
     loading: 'Loading...',
+    save: 'Save',
   },
   nav: { sessions: 'Sessions', settings: 'Settings', home: 'Home' },
   home: {
@@ -85,12 +86,34 @@ export default {
     startMinimizedDescription:
       'Start the application hidden in the system tray instead of showing its window.',
     title: 'Settings',
+    collapseMenu: 'Collapse menu',
+    expandMenu: 'Expand menu',
     general: 'General',
     provider: 'AI',
     aiService: 'AI service',
     aiProvider: 'Provider',
     aiProviderDescription: 'Choose the AI service provider used for scans.',
     providers: { chatgpt: 'ChatGPT' },
+    aiProviderBaseUrl: 'API base URL',
+    aiProviderBaseUrlDescription: 'OpenAI-compatible endpoint used for requests.',
+    aiProviderApiKey: 'API key',
+    aiProviderName: 'Provider name',
+    apiKeyConnected: 'API key saved.',
+    apiKeyMissing: 'Add an API key to load models.',
+    aiProviderBalance: 'Balance',
+    aiProviderBalanceDescription: 'Remaining credit reported by the provider.',
+    textModel: 'Text model',
+    textModelDescription: 'Model used for text scans.',
+    imageModel: 'Image model',
+    imageModelDescription: 'Model used for image scans.',
+    useTextModelForImage: 'Use text model for image too',
+    useTextModelForImageDescription:
+      'Image scans use the text model; the image model selector is disabled.',
+    noModels: 'No models loaded',
+    noModelsDescription: 'Save an API key or refresh to load the model catalog.',
+    addAiProvider: 'Add provider',
+    deleteAiProviderConfirm: 'Delete this provider and its saved API key?',
+    aiProviderDeleted: 'AI provider deleted.',
     prompts: 'System Prompts',
     updates: 'Updates',
     telemetry: 'Telemetry',
@@ -183,5 +206,9 @@ export default {
   errors: {
     generic: 'Something went wrong. Please try again.',
     chatGptRequired: 'Please sign in to ChatGPT in Settings to start scanning.',
+    aiProviderKeyRequired:
+      'Add an API key for the selected provider in Settings to start scanning.',
+    aiProviderModelRequired:
+      'Select a model for the selected provider in Settings to start scanning.',
   },
 } as const

@@ -100,6 +100,8 @@ export default {
     startMinimizedDescription:
       'Startet die Anwendung im Infobereich ausgeblendet, ohne das Fenster anzuzeigen.',
     title: 'Einstellungen',
+    collapseMenu: 'Menü reduzieren',
+    expandMenu: 'Menü erweitern',
     general: 'Allgemein',
     provider: 'AI',
     aiService: 'KI-Dienst',
@@ -138,6 +140,27 @@ export default {
     connected: 'Verbunden',
     refresh: 'Aktualisieren',
     providers: { chatgpt: 'ChatGPT' },
+    aiProviderBaseUrl: 'API-Basis-URL',
+    aiProviderBaseUrlDescription: 'OpenAI-kompatibler Endpunkt für Anfragen.',
+    aiProviderApiKey: 'API-Schlüssel',
+    aiProviderName: 'Anbietername',
+    apiKeyConnected: 'API-Schlüssel gespeichert.',
+    apiKeyMissing: 'Fügen Sie einen API-Schlüssel hinzu, um Modelle zu laden.',
+    aiProviderBalance: 'Guthaben',
+    aiProviderBalanceDescription: 'Vom Anbieter gemeldetes Restguthaben.',
+    textModel: 'Textmodell',
+    textModelDescription: 'Modell für Textscans.',
+    imageModel: 'Bildmodell',
+    imageModelDescription: 'Modell für Bildscans.',
+    useTextModelForImage: 'Textmodell auch für Bilder verwenden',
+    useTextModelForImageDescription:
+      'Bildscans verwenden das Textmodell; die Bildmodell-Auswahl ist deaktiviert.',
+    noModels: 'Keine Modelle geladen',
+    noModelsDescription:
+      'Speichern Sie einen API-Schlüssel oder aktualisieren Sie, um den Modellkatalog zu laden.',
+    addAiProvider: 'Anbieter hinzufügen',
+    deleteAiProviderConfirm: 'Diesen Anbieter und den gespeicherten API-Schlüssel löschen?',
+    aiProviderDeleted: 'KI-Anbieter gelöscht.',
     chatGptAccount: 'ChatGPT-Konto',
     chatGptNotSignedIn: 'Melden Sie sich an, um ChatGPT-Modelle zu nutzen.',
     signIn: 'Anmelden',
@@ -233,5 +256,9 @@ export default {
     runtimeDetails: 'Anwendungsfehler: {{details}}',
     translationDetails: 'Übersetzungsfehler: {{details}}',
     chatGptRequired: 'Bitte melden Sie sich in den Einstellungen bei ChatGPT an, um zu scannen.',
+    aiProviderKeyRequired:
+      'Fügen Sie in den Einstellungen einen API-Schlüssel für den ausgewählten Anbieter hinzu, um zu scannen.',
+    aiProviderModelRequired:
+      'Wählen Sie in den Einstellungen ein Modell für den ausgewählten Anbieter aus, um zu scannen.',
   },
 } as const

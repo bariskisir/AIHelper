@@ -52,7 +52,7 @@ describe('parsePersistedSettings', () => {
     const result = parsePersistedSettings({})
 
     expect(result).toEqual(DEFAULT_SETTINGS)
-    expect(result.settingsRevision).toBe(1)
+    expect(result.settingsRevision).toBe(2)
     expect(result.navbarPosition).toBe('top')
     expect(result.pageZoom).toBe(1)
     expect(result.showTrayIcon).toBe(false)
@@ -67,7 +67,7 @@ describe('parsePersistedSettings', () => {
 
     expect(result.theme).toBe('dark')
     expect(result.uiLanguage).toBe(DEFAULT_SETTINGS.uiLanguage)
-    expect(result.settingsRevision).toBe(1)
+    expect(result.settingsRevision).toBe(2)
   })
 
   it('merges multiple valid fields while preserving other defaults', () => {
@@ -92,16 +92,91 @@ describe('parsePersistedSettings', () => {
     expect(result.autoUpdate).toBe(DEFAULT_SETTINGS.autoUpdate)
   })
 
-  it('accepts valid model-name strings', () => {
+  it('migrates legacy ChatGPT model names into the built-in provider', () => {
     const result = parsePersistedSettings({
       chatGptModel: 'gpt-5.1',
-      textModel: 'claude-opus-4',
-      imageModel: 'gemini-pro-vision',
+      textModel: 'gpt-5.1-text',
+      imageModel: 'gpt-5.1-vision',
     })
 
-    expect(result.chatGptModel).toBe('gpt-5.1')
-    expect(result.textModel).toBe('claude-opus-4')
-    expect(result.imageModel).toBe('gemini-pro-vision')
+    const chatGpt = result.aiProviders.find((provider) => provider.id === 'chatgpt')
+    expect(chatGpt?.textModel).toBe('gpt-5.1-text')
+    expect(chatGpt?.imageModel).toBe('gpt-5.1-vision')
+  })
+
+  it('defaults useTextModelForImage to true for settings saved before the toggle existed', () => {
+    const result = parsePersistedSettings({ theme: 'dark' })
+
+    expect(result.useTextModelForImage).toBe(true)
+  })
+
+  it('persists the collapsed settings menu preference', () => {
+    expect(parsePersistedSettings({}).settingsMenuCollapsed).toBe(false)
+    expect(parsePersistedSettings({ settingsMenuCollapsed: true }).settingsMenuCollapsed).toBe(true)
+  })
+
+  it('seeds OpenRouter and DeepSeek system providers', () => {
+    const result = parsePersistedSettings({})
+    const ids = result.aiProviders.map((provider) => provider.id)
+
+    expect(ids).toEqual(expect.arrayContaining(['chatgpt', 'openrouter', 'deepseek']))
+    expect(result.aiProviders.every((provider) => provider.isSystem)).toBe(true)
+  })
+
+  it('preserves valid custom OpenAI-compatible providers', () => {
+    const result = parsePersistedSettings({
+      aiProviderId: 'custom_1',
+      aiProviders: [
+        ...DEFAULT_SETTINGS.aiProviders,
+        {
+          id: 'custom_1',
+          name: 'Groq',
+          type: 'openai',
+          isSystem: false,
+          baseUrl: 'https://api.groq.com/openai/v1',
+          textModel: 'llama-3.3-70b',
+          imageModel: '',
+          textThinkingLevel: 'low',
+          imageThinkingLevel: 'low',
+          verbosity: 'low',
+          serviceTier: 'normal',
+        },
+      ],
+    })
+
+    expect(result.aiProviderId).toBe('custom_1')
+    expect(result.aiProviders.find((provider) => provider.id === 'custom_1')?.name).toBe('Groq')
+  })
+
+  it('restores missing system providers and rejects non-openai custom providers', () => {
+    const result = parsePersistedSettings({
+      aiProviders: [
+        {
+          id: 'rogue',
+          name: 'Rogue',
+          type: 'chatgpt',
+          isSystem: false,
+          baseUrl: '',
+          textModel: '',
+          imageModel: '',
+          textThinkingLevel: 'low',
+          imageThinkingLevel: 'low',
+          verbosity: 'low',
+          serviceTier: 'normal',
+        },
+      ],
+    })
+
+    expect(result.aiProviders.some((provider) => provider.id === 'rogue')).toBe(false)
+    expect(result.aiProviders.some((provider) => provider.id === 'chatgpt')).toBe(true)
+    expect(result.aiProviders.some((provider) => provider.id === 'openrouter')).toBe(true)
+    expect(result.aiProviders.some((provider) => provider.id === 'deepseek')).toBe(true)
+  })
+
+  it('falls back to the ChatGPT provider when the selected provider is unknown', () => {
+    const result = parsePersistedSettings({ aiProviderId: 'missing-provider' })
+
+    expect(result.aiProviderId).toBe('chatgpt')
   })
 
   it('accepts valid system-prompt custom text', () => {
@@ -148,43 +223,47 @@ describe('parsePersistedSettings', () => {
     expect(result.pageZoom).toBe(1)
   })
 
-  it('recovers model-name strings even when other fields are invalid', () => {
+  it('recovers valid provider data even when other fields are invalid', () => {
     const result = parsePersistedSettings({
       uiLanguage: 'xyz', // invalid
-      chatGptModel: 'recovered-model',
-      textModel: 'recovered-text-model',
-      imageModel: 'recovered-image-model',
+      aiProviderId: 'deepseek',
+      aiProviders: DEFAULT_SETTINGS.aiProviders.map((provider) =>
+        provider.id === 'deepseek'
+          ? { ...provider, textModel: 'deepseek-chat', imageModel: 'deepseek-chat' }
+          : provider,
+      ),
     })
 
-    expect(result.chatGptModel).toBe('recovered-model')
-    expect(result.textModel).toBe('recovered-text-model')
-    expect(result.imageModel).toBe('recovered-image-model')
+    const deepSeek = result.aiProviders.find((provider) => provider.id === 'deepseek')
+    expect(deepSeek?.textModel).toBe('deepseek-chat')
+    expect(deepSeek?.imageModel).toBe('deepseek-chat')
+    expect(result.aiProviderId).toBe('deepseek')
     expect(result.uiLanguage).toBe(DEFAULT_SETTINGS.uiLanguage)
   })
 
   // -- settingsRevision mismatch --------------------------------------------
 
-  it('forces settingsRevision to 1 when the input declares a different revision', () => {
+  it('forces settingsRevision to 2 when the input declares a different revision', () => {
     const result = parsePersistedSettings({
       settingsRevision: 99,
       theme: 'light',
     })
 
-    expect(result.settingsRevision).toBe(1)
+    expect(result.settingsRevision).toBe(2)
     expect(result.theme).toBe('light')
   })
 
-  it('forces settingsRevision to 1 even when revision is zero or negative', () => {
-    expect(parsePersistedSettings({ settingsRevision: 0 }).settingsRevision).toBe(1)
-    expect(parsePersistedSettings({ settingsRevision: -1 }).settingsRevision).toBe(1)
+  it('forces settingsRevision to 2 even when revision is zero or negative', () => {
+    expect(parsePersistedSettings({ settingsRevision: 0 }).settingsRevision).toBe(2)
+    expect(parsePersistedSettings({ settingsRevision: -1 }).settingsRevision).toBe(2)
   })
 
-  it('forces settingsRevision to 1 when revision is a non-numeric value', () => {
+  it('forces settingsRevision to 2 when revision is a non-numeric value', () => {
     const result = parsePersistedSettings({
       settingsRevision: 'latest',
     } as unknown)
 
-    expect(result.settingsRevision).toBe(1)
+    expect(result.settingsRevision).toBe(2)
   })
 
   // -- objects with only unknown keys ---------------------------------------
@@ -221,11 +300,12 @@ describe('parsePersistedSettings', () => {
     for (const input of inputs) {
       const result = parsePersistedSettings(input)
 
-      expect(result.settingsRevision).toBe(1)
+      expect(result.settingsRevision).toBe(2)
       expect(typeof result.uiLanguage).toBe('string')
       expect(typeof result.theme).toBe('string')
       expect(typeof result.timeFormat).toBe('string')
-      expect(typeof result.chatGptModel).toBe('string')
+      expect(typeof result.aiProviderId).toBe('string')
+      expect(Array.isArray(result.aiProviders)).toBe(true)
       expect(typeof result.compactMode).toBe('boolean')
       expect(typeof result.alwaysOnTop).toBe('boolean')
       expect(typeof result.autoUpdate).toBe('boolean')
@@ -280,6 +360,66 @@ describe('settingsSchema', () => {
     })
     expect(result.success).toBe(true)
   })
+
+  it('rejects removing a built-in system provider', () => {
+    const result = settingsSchema.safeParse({
+      ...DEFAULT_SETTINGS,
+      aiProviders: DEFAULT_SETTINGS.aiProviders.filter((provider) => provider.id !== 'deepseek'),
+    })
+    expect(result.success).toBe(false)
+  })
+
+  it('rejects changing a system provider type', () => {
+    const result = settingsSchema.safeParse({
+      ...DEFAULT_SETTINGS,
+      aiProviders: DEFAULT_SETTINGS.aiProviders.map((provider) =>
+        provider.id === 'openrouter' ? { ...provider, type: 'chatgpt' } : provider,
+      ),
+    })
+    expect(result.success).toBe(false)
+  })
+
+  it('rejects an OpenAI provider without an HTTP(S) base URL', () => {
+    const result = settingsSchema.safeParse({
+      ...DEFAULT_SETTINGS,
+      aiProviders: DEFAULT_SETTINGS.aiProviders.map((provider) =>
+        provider.id === 'deepseek' ? { ...provider, baseUrl: 'not-a-url' } : provider,
+      ),
+    })
+    expect(result.success).toBe(false)
+  })
+
+  it('rejects duplicate provider identifiers', () => {
+    const result = settingsSchema.safeParse({
+      ...DEFAULT_SETTINGS,
+      aiProviders: [...DEFAULT_SETTINGS.aiProviders, DEFAULT_SETTINGS.aiProviders[0]],
+    })
+    expect(result.success).toBe(false)
+  })
+
+  it('accepts a valid custom OpenAI-compatible provider', () => {
+    const result = settingsSchema.safeParse({
+      ...DEFAULT_SETTINGS,
+      aiProviderId: 'custom_groq',
+      aiProviders: [
+        ...DEFAULT_SETTINGS.aiProviders,
+        {
+          id: 'custom_groq',
+          name: 'Groq',
+          type: 'openai',
+          isSystem: false,
+          baseUrl: 'https://api.groq.com/openai/v1',
+          textModel: 'llama-3.3-70b-versatile',
+          imageModel: '',
+          textThinkingLevel: 'low',
+          imageThinkingLevel: 'low',
+          verbosity: 'low',
+          serviceTier: 'normal',
+        },
+      ],
+    })
+    expect(result.success).toBe(true)
+  })
 })
 
 describe('settingsPatchSchema', () => {
@@ -304,5 +444,9 @@ describe('settingsPatchSchema', () => {
 
   it.each([0.4, 2.1])('rejects the out-of-range page zoom %s', (pageZoom) => {
     expect(settingsPatchSchema.safeParse({ pageZoom }).success).toBe(false)
+  })
+
+  it('accepts changing the active AI provider', () => {
+    expect(settingsPatchSchema.safeParse({ aiProviderId: 'deepseek' }).success).toBe(true)
   })
 })

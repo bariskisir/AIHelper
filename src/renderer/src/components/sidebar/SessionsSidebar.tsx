@@ -7,8 +7,17 @@ import { useAppDispatch, useAppSelector } from '@renderer/store'
 import { setCurrentSession, setSessions } from '@renderer/store/appSlice'
 import { formatDate } from '@renderer/utils/formatters'
 import type { SessionSummary } from '@shared/types'
-import { Button, Dropdown, Empty, Input, type MenuProps, Modal, Tooltip } from 'antd'
-import { Download, FileDown, FileText, Pencil, Plus, Trash2 } from 'lucide-react'
+import { Button, Dropdown, Input, type MenuProps, Modal, Tooltip } from 'antd'
+import {
+  Download,
+  Ellipsis,
+  FileDown,
+  FileText,
+  Image as ImageIcon,
+  Pencil,
+  Plus,
+  Trash2,
+} from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import styles from './SessionsSidebar.module.scss'
@@ -176,107 +185,113 @@ const SessionsSidebar = (): React.JSX.Element => {
     <>
       <aside className={styles.container}>
         <header className={styles.header}>
-          <span>{t('nav.sessions')}</span>
-          <div className={styles.headerActions}>
-            <Tooltip title={t('sessions.deleteAll')}>
-              <Button
-                type="text"
-                danger
-                size="small"
-                icon={<Trash2 size={15} />}
-                disabled={isDeleteAllDisabled}
-                onClick={() => void deleteAllSessions()}
-              />
-            </Tooltip>
-            <Dropdown
-              disabled={isExportAllDisabled}
-              menu={{
-                items: [
-                  {
-                    key: 'export-all-txt',
-                    icon: <Download size={14} />,
-                    label: t('sessions.exportTxtAll'),
-                  },
-                  {
-                    key: 'export-all-json',
-                    icon: <Download size={14} />,
-                    label: t('sessions.exportJsonAll'),
-                  },
-                ],
-                onClick: ({ key }) => {
-                  if (key === 'export-all-txt') void exportSession(null, 'txt')
-                  if (key === 'export-all-json') void exportSession(null, 'json')
+          <Tooltip title={t('sessions.newSession')} placement="right">
+            <Button
+              className={styles.railButton ?? ''}
+              type="text"
+              icon={<Plus size={17} />}
+              disabled={scanning}
+              aria-label={t('sessions.newSession')}
+              onClick={() => void createNewSession()}
+            />
+          </Tooltip>
+          <Dropdown
+            disabled={isExportAllDisabled && isDeleteAllDisabled}
+            placement="bottomLeft"
+            trigger={['click']}
+            menu={{
+              items: [
+                {
+                  key: 'export-all-txt',
+                  icon: <Download size={14} />,
+                  label: t('sessions.exportTxtAll'),
+                  disabled: isExportAllDisabled,
                 },
-              }}
-              trigger={['click']}
-            >
-              <Tooltip title={t('sessions.exportAll')}>
-                <Button
-                  type="text"
-                  size="small"
-                  icon={<Download size={15} />}
-                  disabled={isExportAllDisabled}
-                />
-              </Tooltip>
-            </Dropdown>
-            <Tooltip title={t('sessions.newSession')}>
-              <Button
-                type="text"
-                size="small"
-                icon={<Plus size={15} />}
-                disabled={scanning}
-                onClick={() => void createNewSession()}
-              />
-            </Tooltip>
-          </div>
+                {
+                  key: 'export-all-json',
+                  icon: <Download size={14} />,
+                  label: t('sessions.exportJsonAll'),
+                  disabled: isExportAllDisabled,
+                },
+                { type: 'divider' },
+                {
+                  key: 'delete-all',
+                  danger: true,
+                  icon: <Trash2 size={14} />,
+                  label: t('sessions.deleteAll'),
+                  disabled: isDeleteAllDisabled,
+                },
+              ],
+              onClick: ({ key }) => {
+                if (key === 'export-all-txt') void exportSession(null, 'txt')
+                if (key === 'export-all-json') void exportSession(null, 'json')
+                if (key === 'delete-all') void deleteAllSessions()
+              },
+            }}
+          >
+            <Button
+              className={styles.railButton ?? ''}
+              type="text"
+              icon={<Ellipsis size={18} />}
+              title={t('nav.sessions')}
+              aria-label={t('nav.sessions')}
+              disabled={isExportAllDisabled && isDeleteAllDisabled}
+            />
+          </Dropdown>
+          <Tooltip title={t('sessions.deleteAll')} placement="right">
+            <Button
+              className={`${styles.railButton ?? ''} ${styles.railDanger ?? ''}`}
+              type="text"
+              danger
+              icon={<Trash2 size={16} />}
+              disabled={isDeleteAllDisabled}
+              aria-label={t('sessions.deleteAll')}
+              onClick={() => void deleteAllSessions()}
+            />
+          </Tooltip>
         </header>
         <div className={styles.scrollArea}>
           {sessions.length === 0 ? (
             <div className={styles.emptyWrap}>
-              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('sessions.emptyTitle')} />
+              <Tooltip title={t('sessions.emptyTitle')} placement="right">
+                <span className={styles.emptyIcon}>
+                  <FileText size={16} />
+                </span>
+              </Tooltip>
             </div>
           ) : (
             <div className={styles.list}>
-              {sessions.map((item) => (
-                <Dropdown
-                  key={item.id}
-                  menu={sessionMenu(item)}
-                  trigger={['contextMenu']}
-                  disabled={scanning}
-                >
-                  <div
-                    className={`${styles.item} ${currentSession?.id === item.id ? styles.active : ''}`}
+              {sessions.map((item) => {
+                const isActive = currentSession?.id === item.id
+                const tooltip = `${displayTitle(item)} · ${formatDate(item.createdAt, timeFormat)}`
+                return (
+                  <Dropdown
+                    key={item.id}
+                    menu={sessionMenu(item)}
+                    trigger={['contextMenu']}
+                    disabled={scanning}
                   >
-                    <button
-                      type="button"
-                      className={styles.openButton}
-                      disabled={scanning}
-                      onClick={() => void openSession(item.id)}
-                    >
-                      <span className={styles.fileIcon}>
-                        <FileText size={14} />
-                      </span>
-                      <span className={styles.itemBody}>
-                        <span className={styles.itemTitle}>{displayTitle(item)}</span>
-                        <span className={styles.itemMeta}>
-                          {formatDate(item.createdAt, timeFormat)}
-                        </span>
-                      </span>
-                    </button>
-                    <Tooltip title={t('common.delete')}>
-                      <Button
-                        className={styles.deleteButton ?? ''}
-                        type="text"
-                        danger
-                        size="small"
-                        disabled={scanning || !canDelete(item)}
-                        icon={<Trash2 size={13} />}
-                        onClick={() => void deleteSession(item.id)}
-                      />
-                    </Tooltip>
-                  </div>
-                </Dropdown>
-              ))}
+                    <div className={styles.itemWrap}>
+                      <Tooltip title={tooltip} placement="right" mouseEnterDelay={0.35}>
+                        <button
+                          type="button"
+                          className={`${styles.item} ${isActive ? styles.active : ''} ${item.hasItem ? '' : styles.itemEmpty}`}
+                          disabled={scanning}
+                          aria-label={tooltip}
+                          aria-current={isActive ? 'page' : undefined}
+                          onClick={() => void openSession(item.id)}
+                        >
+                          {item.scanMode === 'image' ? (
+                            <ImageIcon size={17} />
+                          ) : (
+                            <FileText size={17} />
+                          )}
+                        </button>
+                      </Tooltip>
+                    </div>
+                  </Dropdown>
+                )
+              })}
             </div>
           )}
         </div>

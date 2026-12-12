@@ -4,35 +4,13 @@
 
 import { describe, expect, it, vi } from 'vitest'
 import SettingsPersistenceQueue from '../src/renderer/src/services/SettingsPersistenceQueue'
-import type { AppSettings, AppSettingsPatch } from '../src/shared/types'
+import { type AppSettings, type AppSettingsPatch, DEFAULT_SETTINGS } from '../src/shared/types'
 
 describe('SettingsPersistenceQueue', () => {
-  const makeSettings = (overrides: Partial<AppSettings> = {}): AppSettings => {
-    const base = {
-      settingsRevision: 1 as const,
-      uiLanguage: 'en' as const,
-      theme: 'system' as const,
-      timeFormat: '24-hour' as const,
-      chatGptModel: '',
-      chatGptThinkingLevel: 'low' as const,
-      chatGptVerbosity: 'low' as const,
-      chatGptServiceTier: 'normal' as const,
-      textModel: '',
-      textThinkingLevel: 'low' as const,
-      imageModel: '',
-      imageThinkingLevel: 'low' as const,
-      textSystemPromptPreset: 'text-solver',
-      textCustomSystemPrompt: '',
-      imageSystemPromptPreset: 'image-solver',
-      imageCustomSystemPrompt: '',
-      systemPrompts: [],
-      compactMode: false,
-      alwaysOnTop: false,
-      autoUpdate: true,
-      logLevel: 'info' as const,
-    }
-    return { ...base, ...overrides } as AppSettings
-  }
+  const makeSettings = (overrides: Partial<AppSettings> = {}): AppSettings => ({
+    ...structuredClone(DEFAULT_SETTINGS),
+    ...overrides,
+  })
 
   it('serialises two concurrent patches so the second sees the first result', async () => {
     const queue = new SettingsPersistenceQueue()

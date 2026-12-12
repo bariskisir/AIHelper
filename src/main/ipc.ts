@@ -5,11 +5,12 @@
 import { writeFile } from 'node:fs/promises'
 import { APP_AUTHOR_URL } from '@shared/appInfo'
 import { IpcChannel } from '@shared/IpcChannel'
-import type { AppSettingsPatch } from '@shared/types'
+import type { AppSettingsPatch, OpenAiProviderState } from '@shared/types'
 import {
   type BootstrapPayload,
   EXPORT_FORMATS,
   LOG_LEVELS,
+  SYSTEM_AI_PROVIDER_IDS,
   type UpdateStateEvent,
   WINDOW_OPACITY_LIMITS,
 } from '@shared/types'
@@ -31,6 +32,7 @@ import type ChatGptService from './services/ChatGptService'
 import type CredentialService from './services/CredentialService'
 import { renderSessions } from './services/ExportService'
 import type LoggerService from './services/LoggerService'
+import type OpenAiCompatibleService from './services/OpenAiCompatibleService'
 import type StorageService from './services/StorageService'
 import type TrayService from './services/TrayService'
 import type WindowService from './services/WindowService'
@@ -47,6 +49,8 @@ const scanImageSchema = z.object({
   settings: settingsSchema,
 })
 const apiKeySchema = z.string().trim().min(1).max(512)
+const aiProviderIdSchema = z.string().trim().min(1).max(100)
+const aiProviderKeySchema = z.string().trim().min(1).max(2048)
 const sessionIdSchema = z.uuid()
 const exportFormatSchema = z.enum(EXPORT_FORMATS)
 const sidebarStateSchema = z.object({
@@ -71,6 +75,7 @@ interface IpcServices {
   storage: StorageService
   credentials: CredentialService
   chatGpt: ChatGptService
+  openAiCompatible: OpenAiCompatibleService
   aiProvider: AiProviderService
   tray: TrayService
   updater: AppUpdater
@@ -129,11 +134,21 @@ export const registerIpc = (window: BrowserWindow, services: IpcServices): void 
     const currentSession = firstSession
       ? await services.storage.getSession(firstSession.id)
       : await services.storage.createSession()
+    const openAiProviders = settings.aiProviders.filter((provider) => provider.type === 'openai')
+    const aiProviderKeys = Object.fromEntries(
+      await Promise.all(
+        openAiProviders.map(
+          async (provider) =>
+            [provider.id, await services.credentials.hasAiProviderApiKey(provider.id)] as const,
+        ),
+      ),
+    )
     return {
       settings,
       sessions,
       currentSession,
       chatGpt: chatGptState,
+      aiProviderKeys,
       platform: process.platform as BootstrapPayload['platform'],
       version: app.getVersion(),
       sidebar: services.windowService.getSidebarState(),
@@ -171,6 +186,92 @@ export const registerIpc = (window: BrowserWindow, services: IpcServices): void 
   ipcMain.handle(IpcChannel.CredentialsDelete, async (event) => {
     assertSender(event.sender)
     await services.credentials.deleteApiKey()
+  })
+
+  /** Loads one OpenAI-type provider from persisted settings. */
+  const getOpenAiProvider = async (providerId: string) => {
+    const settings = await services.storage.loadSettings()
+    const provider = settings.aiProviders.find((candidate) => candidate.id === providerId)
+    if (!provider) throw new Error('AI provider could not be found.')
+    if (provider.type !== 'openai') throw new Error('This AI provider does not use an API key.')
+    return { settings, provider }
+  }
+
+  ipcMain.handle(
+    IpcChannel.AiProviderKeySave,
+    async (event, providerIdInput: unknown, keyInput: unknown) => {
+      assertSender(event.sender)
+      const providerId = aiProviderIdSchema.parse(providerIdInput)
+      const apiKey = aiProviderKeySchema.parse(keyInput)
+      const { provider } = await getOpenAiProvider(providerId)
+      const connection = {
+        providerId,
+        baseUrl: provider.baseUrl,
+        apiKey,
+      }
+      const models = await services.openAiCompatible.fetchModels(connection)
+      const balance = await services.openAiCompatible.fetchBalance(connection)
+      await services.credentials.saveAiProviderApiKey(providerId, apiKey)
+      return {
+        providerId,
+        hasApiKey: true,
+        models,
+        balance,
+      } satisfies OpenAiProviderState
+    },
+  )
+  ipcMain.handle(IpcChannel.AiProviderKeyGet, async (event, providerIdInput: unknown) => {
+    assertSender(event.sender)
+    const providerId = aiProviderIdSchema.parse(providerIdInput)
+    return services.credentials.getAiProviderApiKey(providerId)
+  })
+  ipcMain.handle(IpcChannel.AiProviderKeyDelete, async (event, providerIdInput: unknown) => {
+    assertSender(event.sender)
+    const providerId = aiProviderIdSchema.parse(providerIdInput)
+    await services.credentials.deleteAiProviderApiKey(providerId)
+  })
+  ipcMain.handle(IpcChannel.AiProviderRefresh, async (event, providerIdInput: unknown) => {
+    assertSender(event.sender)
+    const providerId = aiProviderIdSchema.parse(providerIdInput)
+    const { provider } = await getOpenAiProvider(providerId)
+    const apiKey = await services.credentials.getAiProviderApiKey(providerId)
+    if (!apiKey) {
+      return {
+        providerId,
+        hasApiKey: false,
+        models: [],
+        balance: [],
+      } satisfies OpenAiProviderState
+    }
+    const connection = {
+      providerId,
+      baseUrl: provider.baseUrl,
+      apiKey,
+    }
+    const models = await services.openAiCompatible.fetchModels(connection)
+    const balance = await services.openAiCompatible.fetchBalance(connection)
+    return {
+      providerId,
+      hasApiKey: true,
+      models,
+      balance,
+    } satisfies OpenAiProviderState
+  })
+  ipcMain.handle(IpcChannel.AiProviderDelete, async (event, providerIdInput: unknown) => {
+    assertSender(event.sender)
+    const providerId = aiProviderIdSchema.parse(providerIdInput)
+    if ((SYSTEM_AI_PROVIDER_IDS as readonly string[]).includes(providerId)) {
+      throw new Error('System AI providers cannot be removed.')
+    }
+    const settings = await services.storage.loadSettings()
+    const remainingProviders = settings.aiProviders.filter((provider) => provider.id !== providerId)
+    if (remainingProviders.length === settings.aiProviders.length) return settings
+    const updated = await services.storage.updateSettings({
+      aiProviders: remainingProviders,
+      aiProviderId: settings.aiProviderId === providerId ? 'chatgpt' : settings.aiProviderId,
+    })
+    await services.credentials.removeAiProvider(providerId)
+    return updated
   })
 
   ipcMain.handle('chatgpt:sign-in', async (event) => {
@@ -509,13 +610,14 @@ export const registerIpc = (window: BrowserWindow, services: IpcServices): void 
       }
     }
 
+    const resolvedModel = await services.aiProvider.resolveModelForScan(scanSettings, 'text')
     const item = {
       id: crypto.randomUUID(),
       scanMode: 'text' as const,
-      provider: 'chatgpt',
-      model: services.aiProvider.resolveModel(scanSettings, 'text'),
+      provider: services.aiProvider.getActiveProviderId(scanSettings),
+      model: resolvedModel,
       thinkingLevel: services.aiProvider.resolveThinkingLevel(scanSettings, 'text'),
-      verbosity: scanSettings.chatGptVerbosity,
+      verbosity: services.aiProvider.resolveVerbosity(scanSettings),
       systemPromptPreset: scanSettings.textSystemPromptPreset,
       systemPromptText: services.aiProvider.resolveSystemPrompt(scanSettings, 'text'),
       input: finalText,
@@ -524,7 +626,7 @@ export const registerIpc = (window: BrowserWindow, services: IpcServices): void 
       createdAt: now,
     }
     services.logger.info('IPC:AiScanText', 'Executing text scan request', {
-      provider: 'chatgpt',
+      provider: item.provider,
       resolvedModel: item.model,
       thinkingLevel: item.thinkingLevel,
       textLength: finalText.length,
@@ -596,16 +698,16 @@ export const registerIpc = (window: BrowserWindow, services: IpcServices): void 
     const now = new Date().toISOString()
     const session = await services.storage.createSession()
     const sessionId = session.id
-    const resolvedModel = services.aiProvider.resolveModel(scanSettings, 'image')
+    const resolvedModel = await services.aiProvider.resolveModelForScan(scanSettings, 'image')
     const promptText = text?.trim() || 'Analyze this image.'
 
     const item = {
       id: crypto.randomUUID(),
       scanMode: 'image' as const,
-      provider: 'chatgpt',
+      provider: services.aiProvider.getActiveProviderId(scanSettings),
       model: resolvedModel,
       thinkingLevel: services.aiProvider.resolveThinkingLevel(scanSettings, 'image'),
-      verbosity: scanSettings.chatGptVerbosity,
+      verbosity: services.aiProvider.resolveVerbosity(scanSettings),
       systemPromptPreset: scanSettings.imageSystemPromptPreset,
       systemPromptText: services.aiProvider.resolveSystemPrompt(scanSettings, 'image'),
       input: text?.trim() || '',
@@ -614,7 +716,7 @@ export const registerIpc = (window: BrowserWindow, services: IpcServices): void 
       createdAt: now,
     }
     services.logger.info('IPC:AiScanImage', 'Executing image scan request', {
-      provider: 'chatgpt',
+      provider: item.provider,
       resolvedModel: item.model,
       thinkingLevel: item.thinkingLevel,
       promptText,

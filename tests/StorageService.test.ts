@@ -350,6 +350,7 @@ describe('StorageService', () => {
       expect(summary).toBeDefined()
       expect(summary?.hasItem).toBe(true)
       expect(summary?.preview).toContain('Solve this math problem')
+      expect(summary?.scanMode).toBe('text')
     })
 
     it('returns the title as preview when no item exists', async () => {
@@ -364,6 +365,7 @@ describe('StorageService', () => {
       expect(summary?.hasItem).toBe(false)
       // preview falls back to title when there is no item.input
       expect(summary?.preview).toBe('Physics Homework')
+      expect(summary?.scanMode).toBeNull()
     })
   })
 })

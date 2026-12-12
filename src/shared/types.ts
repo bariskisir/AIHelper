@@ -2,7 +2,10 @@
  * Defines serializable AIHelper domain models and cross-process application contracts.
  */
 
-export const AI_PROVIDERS = ['chatgpt'] as const
+/** Lists AI provider protocol types; OpenAI-compatible providers use API keys. */
+export const AI_PROVIDER_TYPES = ['chatgpt', 'openai'] as const
+/** Identifies the built-in AI providers that cannot be deleted. */
+export const SYSTEM_AI_PROVIDER_IDS = ['chatgpt', 'openrouter', 'deepseek'] as const
 export const APP_LOCALES = ['en', 'tr', 'de', 'fr', 'pt', 'zh', 'es', 'ru', 'ja', 'ko'] as const
 export const THEME_MODES = ['system', 'light', 'dark'] as const
 export const NAVBAR_POSITIONS = ['left', 'top'] as const
@@ -21,7 +24,8 @@ export const VERBOSITY_LEVELS = ['low', 'medium', 'high'] as const
 export const SERVICE_TIERS = ['normal', 'fast'] as const
 export const THINKING_LEVELS = ['off', 'low', 'medium', 'high', 'xhigh'] as const
 
-export type AiProvider = string
+export type AiProviderType = (typeof AI_PROVIDER_TYPES)[number]
+export type SystemAiProviderId = (typeof SYSTEM_AI_PROVIDER_IDS)[number]
 export type AppLocale = (typeof APP_LOCALES)[number]
 export type ThemeMode = (typeof THEME_MODES)[number]
 export type NavbarPosition = (typeof NAVBAR_POSITIONS)[number]
@@ -43,6 +47,12 @@ export interface SystemPrompt {
   type?: 'text' | 'image' | undefined
 }
 
+/** Optional USD pricing per one million tokens reported by an OpenAI-compatible provider. */
+export interface AiModelPricing {
+  prompt: number | null
+  completion: number | null
+}
+
 /** Describes an available AI model with its capabilities and reasoning variants. */
 export interface AiModel {
   id: string
@@ -51,6 +61,91 @@ export interface AiModel {
   isDefault: boolean
   supportsThinking: boolean
   thinkingVariants: { value: string; description: string }[]
+  /** Present when the provider reports input/output token pricing. */
+  pricing?: AiModelPricing | undefined
+}
+
+/** One configured AI provider and its per-scan-mode model preferences. */
+export interface AiProviderConfig {
+  id: string
+  name: string
+  type: AiProviderType
+  /** System providers ship with the app and cannot be deleted. */
+  isSystem: boolean
+  /** OpenAI-compatible base URL; empty for ChatGPT-type providers. */
+  baseUrl: string
+  textModel: string
+  imageModel: string
+  textThinkingLevel: ThinkingLevel
+  imageThinkingLevel: ThinkingLevel
+  verbosity: VerbosityLevel
+  /** Only sent for ChatGPT-type providers. */
+  serviceTier: ServiceTier
+}
+
+/** Built-in ChatGPT provider entry used as the safe fallback for scans. */
+export const DEFAULT_CHATGPT_PROVIDER: AiProviderConfig = {
+  id: 'chatgpt',
+  name: 'ChatGPT',
+  type: 'chatgpt',
+  isSystem: true,
+  baseUrl: '',
+  textModel: '',
+  imageModel: '',
+  textThinkingLevel: 'low',
+  imageThinkingLevel: 'low',
+  verbosity: 'low',
+  serviceTier: 'normal',
+}
+
+/** Built-in providers seeded into every settings document. */
+export const DEFAULT_AI_PROVIDERS: AiProviderConfig[] = [
+  DEFAULT_CHATGPT_PROVIDER,
+  {
+    id: 'openrouter',
+    name: 'OpenRouter',
+    type: 'openai',
+    isSystem: true,
+    baseUrl: 'https://openrouter.ai/api/v1',
+    textModel: '',
+    imageModel: '',
+    textThinkingLevel: 'low',
+    imageThinkingLevel: 'low',
+    verbosity: 'low',
+    serviceTier: 'normal',
+  },
+  {
+    id: 'deepseek',
+    name: 'DeepSeek',
+    type: 'openai',
+    isSystem: true,
+    baseUrl: 'https://api.deepseek.com',
+    textModel: '',
+    imageModel: '',
+    textThinkingLevel: 'low',
+    imageThinkingLevel: 'low',
+    verbosity: 'low',
+    serviceTier: 'normal',
+  },
+]
+
+/** Returns true when the identifier belongs to a non-deletable built-in provider. */
+export const isSystemAiProviderId = (id: string): id is SystemAiProviderId =>
+  (SYSTEM_AI_PROVIDER_IDS as readonly string[]).includes(id)
+
+/** Provider-neutral account balance amount and billing unit. */
+export interface ApiBalance {
+  amount: number
+  units: string
+}
+
+/** Renderer-safe state of one OpenAI-type provider: key presence, catalog, and balance. */
+export interface OpenAiProviderState {
+  providerId: string
+  hasApiKey: boolean
+  models: AiModel[]
+  balance: ApiBalance[]
+  error?: string | undefined
 }
 
 /** A single rate-limit window with usage percentage and display label. */
@@ -72,20 +167,20 @@ export interface ChatGptState {
 
 /** Persisted application-wide user preferences including model and theme settings. */
 export interface AppSettings {
-  settingsRevision: 1
+  settingsRevision: 2
   uiLanguage: AppLocale
   theme: ThemeMode
   navbarPosition: NavbarPosition
   pageZoom: number
   timeFormat: TimeFormat
-  chatGptModel: string
-  chatGptThinkingLevel: ThinkingLevel
-  chatGptVerbosity: VerbosityLevel
-  chatGptServiceTier: ServiceTier
-  textModel: string
-  textThinkingLevel: ThinkingLevel
-  imageModel: string
-  imageThinkingLevel: ThinkingLevel
+  /** Collapses the settings category menu to an icon-only rail. */
+  settingsMenuCollapsed: boolean
+  /** Identifier of the AI provider used for scans. */
+  aiProviderId: string
+  /** Ordered system and custom AI providers with per-mode model preferences. */
+  aiProviders: AiProviderConfig[]
+  /** Reuses the text model for image scans unless a separate image model is configured. */
+  useTextModelForImage: boolean
   textSystemPromptPreset: string
   textCustomSystemPrompt: string
   imageSystemPromptPreset: string
@@ -108,20 +203,16 @@ export interface AppSettings {
 export type AppSettingsPatch = Partial<Omit<AppSettings, 'settingsRevision'>>
 
 export const DEFAULT_SETTINGS: AppSettings = {
-  settingsRevision: 1,
+  settingsRevision: 2,
   uiLanguage: 'en',
   theme: 'system',
   navbarPosition: 'top',
   pageZoom: PAGE_ZOOM_LIMITS.default,
   timeFormat: '24-hour',
-  chatGptModel: '',
-  chatGptThinkingLevel: 'low',
-  chatGptVerbosity: 'low',
-  chatGptServiceTier: 'normal',
-  textModel: '',
-  textThinkingLevel: 'low',
-  imageModel: '',
-  imageThinkingLevel: 'low',
+  settingsMenuCollapsed: false,
+  aiProviderId: 'chatgpt',
+  aiProviders: DEFAULT_AI_PROVIDERS.map((provider) => ({ ...provider })),
+  useTextModelForImage: true,
   textSystemPromptPreset: 'text-solver',
   textCustomSystemPrompt: '',
   imageSystemPromptPreset: 'image-solver',
@@ -191,6 +282,8 @@ export interface SessionSummary {
   updatedAt: string
   hasItem: boolean
   preview: string
+  /** Scan type of the stored result, or null while the session is still empty. */
+  scanMode: ScanMode | null
 }
 
 /** Stores the left sessions sidebar collapse state and runtime compact mode persisted with window geometry. */
@@ -207,6 +300,8 @@ export interface BootstrapPayload {
   sessions: SessionSummary[]
   currentSession: SessionDocument
   chatGpt: ChatGptState
+  /** Whether each OpenAI-type provider has a saved API key. */
+  aiProviderKeys: Record<string, boolean>
   platform: DesktopPlatform
   version: string
   /** Persisted sidebar and compact-mode state, or null before the first persistence. */
@@ -274,6 +369,16 @@ export interface AiHelperApi {
   saveApiKey(apiKey: string): Promise<void>
   getApiKey(): Promise<string | null>
   deleteApiKey(): Promise<void>
+  /** Validates one OpenAI-type provider key by fetching models, then persists it. */
+  saveAiProviderApiKey(providerId: string, apiKey: string): Promise<OpenAiProviderState>
+  /** Reads one OpenAI-type provider key only when explicitly requested by settings. */
+  getAiProviderApiKey(providerId: string): Promise<string | null>
+  /** Removes one OpenAI-type provider key. */
+  deleteAiProviderApiKey(providerId: string): Promise<void>
+  /** Fetches models and optional balance for one OpenAI-type provider. */
+  refreshAiProvider(providerId: string): Promise<OpenAiProviderState>
+  /** Deletes one custom AI provider together with its credentials. */
+  deleteAiProvider(providerId: string): Promise<AppSettings>
   signInChatGpt(): Promise<void>
   signOutChatGpt(): Promise<ChatGptState>
   refreshChatGpt(): Promise<ChatGptState>

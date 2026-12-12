@@ -8,6 +8,7 @@ import {
   type BootstrapPayload,
   type ChatGptState,
   DEFAULT_SETTINGS,
+  type OpenAiProviderState,
   type SessionDocument,
   type SessionSummary,
   type UpdateStateEvent,
@@ -33,6 +34,10 @@ export interface AppState {
   platform: BootstrapPayload['platform']
   version: string
   chatGpt: ChatGptState
+  /** Whether each OpenAI-type provider has a saved API key. */
+  aiProviderKeys: Record<string, boolean>
+  /** Loaded model catalogs and balances for OpenAI-type providers. */
+  openAiProviders: Record<string, OpenAiProviderState>
   sessions: SessionSummary[]
   currentSession: SessionDocument | null
   scanState: 'idle' | 'scanning' | 'cancelling'
@@ -62,6 +67,8 @@ const initialState: AppState = {
     usageWindows: [],
     models: [],
   },
+  aiProviderKeys: {},
+  openAiProviders: {},
   sessions: [],
   currentSession: null,
   scanState: 'idle',
@@ -86,6 +93,7 @@ const appSlice = createSlice({
       state.platform = action.payload.platform
       state.version = action.payload.version
       state.chatGpt = action.payload.chatGpt
+      state.aiProviderKeys = action.payload.aiProviderKeys
       state.sessions = action.payload.sessions
       state.currentSession = action.payload.currentSession
       if (action.payload.sidebar) {
@@ -108,6 +116,20 @@ const appSlice = createSlice({
     /** Updates ChatGPT authentication and model state. */
     setChatGptState(state, action: PayloadAction<ChatGptState>) {
       state.chatGpt = action.payload
+    },
+    /** Records whether one OpenAI-type provider has a saved API key. */
+    setAiProviderKey(state, action: PayloadAction<{ providerId: string; hasKey: boolean }>) {
+      state.aiProviderKeys[action.payload.providerId] = action.payload.hasKey
+    },
+    /** Stores one OpenAI-type provider's loaded model catalog and balance. */
+    setOpenAiProviderState(state, action: PayloadAction<OpenAiProviderState>) {
+      state.openAiProviders[action.payload.providerId] = action.payload
+      state.aiProviderKeys[action.payload.providerId] = action.payload.hasApiKey
+    },
+    /** Drops cached state for a deleted provider. */
+    removeAiProviderState(state, action: PayloadAction<string>) {
+      delete state.openAiProviders[action.payload]
+      delete state.aiProviderKeys[action.payload]
     },
     /** Replaces session summaries. */
     setSessions(state, action: PayloadAction<SessionSummary[]>) {
@@ -180,6 +202,9 @@ export const {
   setSettingsSection,
   setSettings,
   setChatGptState,
+  setAiProviderKey,
+  setOpenAiProviderState,
+  removeAiProviderState,
   setSessions,
   setCurrentSession,
   setPendingImage,

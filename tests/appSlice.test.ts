@@ -13,9 +13,12 @@ import reducer, {
   cancelScan,
   completeScan,
   hydrate,
+  removeAiProviderState,
+  setAiProviderKey,
   setChatGptState,
   setCompactMode,
   setCurrentSession,
+  setOpenAiProviderState,
   setPage,
   setPendingImage,
   setPendingInputText,
@@ -56,6 +59,7 @@ const sessionSummary = (overrides: Partial<SessionSummary> = {}): SessionSummary
   updatedAt: '2026-08-01T10:30:00.000Z',
   hasItem: false,
   preview: 'Test Session',
+  scanMode: null,
   ...overrides,
 })
 
@@ -128,6 +132,7 @@ describe('appSlice – hydrate', () => {
           usageWindows: [],
           models: [],
         },
+        aiProviderKeys: {},
         sessions: summaries,
         currentSession: current,
         sidebar: null,
@@ -158,6 +163,7 @@ describe('appSlice – hydrate', () => {
           usageWindows: [],
           models: [],
         },
+        aiProviderKeys: {},
         sessions: [],
         currentSession: sessionDoc(),
         sidebar: { open: false, compact: true },
@@ -182,6 +188,7 @@ describe('appSlice – hydrate', () => {
           usageWindows: [],
           models: [],
         },
+        aiProviderKeys: {},
         sessions: [],
         currentSession: sessionDoc(),
         sidebar: null,
@@ -206,6 +213,7 @@ describe('appSlice – hydrate', () => {
           usageWindows: [],
           models: [],
         },
+        aiProviderKeys: {},
         sessions: [],
         currentSession: sessionDoc({
           id: 'bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb',
@@ -229,6 +237,7 @@ describe('appSlice – hydrate', () => {
           usageWindows: [],
           models: [],
         },
+        aiProviderKeys: {},
         sessions: [],
         currentSession: sessionDoc({
           id: 'cccccccc-cccc-4ccc-cccc-cccccccccccc',
@@ -322,6 +331,51 @@ describe('appSlice – setChatGptState', () => {
     expect(state.chatGpt.limitLabel).toBe('80% used')
     expect(state.chatGpt.models).toHaveLength(1)
     expect(state.chatGpt.models[0]?.id).toBe('gpt-5.1')
+  })
+})
+
+// ---------------------------------------------------------------------------
+// AI provider state
+// ---------------------------------------------------------------------------
+
+describe('appSlice – AI provider state', () => {
+  const providerState = {
+    providerId: 'openrouter',
+    hasApiKey: true,
+    models: [
+      {
+        id: 'openai/gpt-4o-mini',
+        displayName: 'GPT-4o Mini',
+        description: '',
+        isDefault: false,
+        supportsThinking: false,
+        thinkingVariants: [],
+      },
+    ],
+    balance: [{ amount: 12.5, units: 'USD' }],
+  }
+
+  it('stores provider catalogs and key presence', () => {
+    const state = reducer(undefined, setOpenAiProviderState(providerState))
+
+    expect(state.openAiProviders.openrouter).toEqual(providerState)
+    expect(state.aiProviderKeys.openrouter).toBe(true)
+  })
+
+  it('records API key removal without dropping other provider state', () => {
+    const initial = reducer(undefined, setOpenAiProviderState(providerState))
+    const state = reducer(initial, setAiProviderKey({ providerId: 'openrouter', hasKey: false }))
+
+    expect(state.aiProviderKeys.openrouter).toBe(false)
+    expect(state.openAiProviders.openrouter).toEqual(providerState)
+  })
+
+  it('removes cached provider state after deletion', () => {
+    const initial = reducer(undefined, setOpenAiProviderState(providerState))
+    const state = reducer(initial, removeAiProviderState('openrouter'))
+
+    expect(state.openAiProviders.openrouter).toBeUndefined()
+    expect(state.aiProviderKeys.openrouter).toBeUndefined()
   })
 })
 

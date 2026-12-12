@@ -5,7 +5,9 @@
 import SessionsSidebar from '@renderer/components/sidebar/SessionsSidebar'
 import { useScanActions } from '@renderer/hooks/useScanActions'
 import { useSettingsActions } from '@renderer/hooks/useSettingsActions'
-import { useAppSelector } from '@renderer/store'
+import { useAppDispatch, useAppSelector } from '@renderer/store'
+import { setOpenAiProviderState } from '@renderer/store/appSlice'
+import { selectPreferredModelId } from '@shared/providers'
 import { type AppSettingsPatch, THINKING_LEVELS, type ThinkingLevel } from '@shared/types'
 import { Button, Input, Select, Tooltip, Typography } from 'antd'
 import { Copy, FileText, Image, Send, StopCircle, X } from 'lucide-react'
@@ -20,6 +22,7 @@ const { Text } = Typography
 /** Main workspace page handling text and image AI scans with streaming output. */
 const HomePage = (): React.JSX.Element => {
   const { t } = useTranslation()
+  const dispatch = useAppDispatch()
   const { scanText, scanWithOverlay, cancelCurrentScan, isScanning } = useScanActions()
   const { saveSettings } = useSettingsActions()
   const scanOutput = useAppSelector((state) => state.app.scanOutput)
@@ -28,6 +31,8 @@ const HomePage = (): React.JSX.Element => {
   const compactMode = useAppSelector((state) => state.app.compactMode)
   const settings = useAppSelector((state) => state.app.settings)
   const chatGpt = useAppSelector((state) => state.app.chatGpt)
+  const aiProviderKeys = useAppSelector((state) => state.app.aiProviderKeys)
+  const openAiProviders = useAppSelector((state) => state.app.openAiProviders)
   const currentSession = useAppSelector((state) => state.app.currentSession)
   const pendingImage = useAppSelector((state) => state.app.pendingImage)
   const pendingInputText = useAppSelector((state) => state.app.pendingInputText)
@@ -64,62 +69,118 @@ const HomePage = (): React.JSX.Element => {
     return cleanup
   }, [scanWithOverlay])
 
-  /** Select option shape for the model dropdown. */
+  /** Select option shape for the searchable model dropdown. */
   interface ModelOption {
     value: string
     label: string
+    searchText: string
   }
+
+  const activeProvider = useMemo(
+    () =>
+      settings.aiProviders.find((provider) => provider.id === settings.aiProviderId) ??
+      settings.aiProviders[0],
+    [settings.aiProviders, settings.aiProviderId],
+  )
+  const isChatGptProvider = activeProvider?.type === 'chatgpt'
+  const providerModels = isChatGptProvider
+    ? chatGpt.models
+    : (openAiProviders[activeProvider?.id ?? '']?.models ?? [])
 
   const modelOptions = useMemo((): ModelOption[] => {
-    return chatGpt.models.map((m) => ({
+    return providerModels.map((m) => ({
       value: m.id,
       label: m.displayName || m.id,
+      searchText: `${m.displayName || m.id} ${m.id}`,
     }))
-  }, [chatGpt.models])
+  }, [providerModels])
 
-  const textModelValue = settings.textModel || settings.chatGptModel
-  const imageModelValue = settings.imageModel || settings.chatGptModel
+  const textModelValue = activeProvider?.textModel ?? ''
+  const textThinkingValue = activeProvider?.textThinkingLevel ?? 'low'
 
-  const textThinkingValue = settings.textThinkingLevel || 'low'
-  const imageThinkingValue = settings.imageThinkingLevel || 'low'
+  const selectedModel = providerModels.find((model) => model.id === textModelValue)
+  const thinkingOptions =
+    selectedModel?.thinkingVariants && selectedModel.thinkingVariants.length > 0
+      ? selectedModel.thinkingVariants.map((variant) => ({
+          value: variant.value,
+          label: variant.value,
+        }))
+      : THINKING_LEVELS.map((level) => ({ value: level, label: level }))
 
-  /** Persists a model selection for the given scan mode and auto-selects a compatible thinking variant. */
-  const handleModeModelChange = async (mode: 'text' | 'image', modelId: string) => {
+  /** Builds a settings patch that updates only the active provider. */
+  const providerPatch = useCallback(
+    (patch: Partial<(typeof settings.aiProviders)[number]>): AppSettingsPatch => ({
+      aiProviders: settings.aiProviders.map((provider) =>
+        provider.id === activeProvider?.id ? { ...provider, ...patch } : provider,
+      ),
+    }),
+    [activeProvider?.id, settings.aiProviders],
+  )
+
+  /** Persists the shared model selection and keeps the image model in sync when enabled. */
+  const handleModelChange = async (modelId: string) => {
     if (!modelId) return
-    const patch: AppSettingsPatch = {
-      chatGptModel: modelId,
-    }
-    const selectedModel = chatGpt.models.find((m) => m.id === modelId)
-    if (mode === 'text') {
-      patch.textModel = modelId
-      if (selectedModel?.thinkingVariants?.length) {
-        const hasCurrent = selectedModel.thinkingVariants.some((v) => v.value === textThinkingValue)
-        if (!hasCurrent && selectedModel.thinkingVariants[0]) {
-          patch.textThinkingLevel = selectedModel.thinkingVariants[0].value as ThinkingLevel
-        }
-      }
-    } else {
-      patch.imageModel = modelId
-      if (selectedModel?.thinkingVariants?.length) {
-        const hasCurrent = selectedModel.thinkingVariants.some(
-          (v) => v.value === imageThinkingValue,
-        )
-        if (!hasCurrent && selectedModel.thinkingVariants[0]) {
-          patch.imageThinkingLevel = selectedModel.thinkingVariants[0].value as ThinkingLevel
-        }
+    const patch: Partial<(typeof settings.aiProviders)[number]> = { textModel: modelId }
+    if (settings.useTextModelForImage) patch.imageModel = modelId
+    const model = providerModels.find((candidate) => candidate.id === modelId)
+    if (model?.thinkingVariants?.length) {
+      const hasCurrent = model.thinkingVariants.some(
+        (variant) => variant.value === textThinkingValue,
+      )
+      const firstVariant = model.thinkingVariants[0]?.value as ThinkingLevel | undefined
+      if (!hasCurrent && firstVariant) {
+        patch.textThinkingLevel = firstVariant
+        if (settings.useTextModelForImage) patch.imageThinkingLevel = firstVariant
       }
     }
-    await saveSettings(patch)
+    await saveSettings(providerPatch(patch))
   }
 
-  /** Persists a thinking level for the given scan mode. */
-  const saveModeThinking = async (mode: 'text' | 'image', v: ThinkingLevel) => {
-    if (mode === 'text') {
-      await saveSettings({ textThinkingLevel: v })
-    } else {
-      await saveSettings({ imageThinkingLevel: v })
-    }
+  /** Persists the shared thinking level and mirrors it for images when enabled. */
+  const handleThinkingChange = async (level: ThinkingLevel) => {
+    const patch: Partial<(typeof settings.aiProviders)[number]> = { textThinkingLevel: level }
+    if (settings.useTextModelForImage) patch.imageThinkingLevel = level
+    await saveSettings(providerPatch(patch))
   }
+
+  // Load the active OpenAI-compatible provider catalog once a key is available.
+  useEffect(() => {
+    if (activeProvider?.type !== 'openai') return
+    if (!aiProviderKeys[activeProvider.id] || openAiProviders[activeProvider.id]) return
+    let current = true
+    window.app
+      .refreshAiProvider(activeProvider.id)
+      .then((state) => {
+        if (!current) return
+        dispatch(setOpenAiProviderState(state))
+        const preferred = selectPreferredModelId(state.models)
+        if (!preferred) return
+        const modelIds = new Set(state.models.map((model) => model.id))
+        const patch: Partial<(typeof settings.aiProviders)[number]> = {}
+        if (!activeProvider.textModel || !modelIds.has(activeProvider.textModel)) {
+          patch.textModel = preferred
+        }
+        if (settings.useTextModelForImage) {
+          const nextTextModel = patch.textModel ?? activeProvider.textModel
+          if (activeProvider.imageModel !== nextTextModel) patch.imageModel = nextTextModel
+        } else if (!activeProvider.imageModel || !modelIds.has(activeProvider.imageModel)) {
+          patch.imageModel = preferred
+        }
+        if (Object.keys(patch).length > 0) void saveSettings(providerPatch(patch))
+      })
+      .catch(() => undefined)
+    return () => {
+      current = false
+    }
+  }, [
+    activeProvider,
+    aiProviderKeys,
+    dispatch,
+    openAiProviders,
+    providerPatch,
+    saveSettings,
+    settings.useTextModelForImage,
+  ])
 
   const handleInputChange = useCallback((e: React.ChangeEvent<HTMLTextAreaElement>) => {
     setInputText(e.target.value)
@@ -180,44 +241,13 @@ const HomePage = (): React.JSX.Element => {
   }, [displayInputText])
 
   const hasModels = modelOptions.length > 0
-
-  /** Renders the model and thinking-variant selector row for a given scan mode. */
-  const renderModeControls = (mode: 'text' | 'image') => {
-    const value = mode === 'text' ? textModelValue : imageModelValue
-    const selectedModel = chatGpt.models.find((m) => m.id === value) ?? chatGpt.models[0]
-    const thinkingOptions =
-      selectedModel?.thinkingVariants && selectedModel.thinkingVariants.length > 0
-        ? selectedModel.thinkingVariants.map((v) => ({
-            value: v.value,
-            label: v.value,
-          }))
-        : THINKING_LEVELS.map((l) => ({ value: l, label: l }))
-
-    return (
-      <div className={styles.modeOptions}>
-        <Select
-          size="small"
-          className={styles.modeSelect ?? ''}
-          value={hasModels ? value || undefined : undefined}
-          options={modelOptions}
-          onChange={(v) => void handleModeModelChange(mode, v ?? '')}
-          disabled={isScanning || !hasModels}
-          placeholder={hasModels ? 'Model' : 'No models'}
-        />
-        <Select
-          size="small"
-          value={mode === 'text' ? textThinkingValue : imageThinkingValue}
-          options={thinkingOptions}
-          onChange={(v) => {
-            void saveModeThinking(mode, (v ?? 'low') as ThinkingLevel)
-          }}
-          disabled={isScanning}
-          placeholder="Thinking"
-          className={styles.modeSelect ?? ''}
-        />
-      </div>
-    )
-  }
+  const providerReady = isChatGptProvider
+    ? chatGpt.status === 'signed-in'
+    : Boolean(aiProviderKeys[activeProvider?.id ?? ''])
+  const scanDisabled =
+    isScanning ||
+    (isChatGptProvider && chatGpt.status === 'signed-in' && !hasModels) ||
+    (!isChatGptProvider && providerReady && !textModelValue)
 
   return (
     <main className={styles.container}>
@@ -231,14 +261,13 @@ const HomePage = (): React.JSX.Element => {
                 className={styles.scanBtn ?? ''}
                 icon={<FileText size={18} />}
                 onClick={() => void scanWithOverlay('text')}
-                disabled={isScanning || (chatGpt.status === 'signed-in' && !hasModels)}
+                disabled={scanDisabled}
               >
                 <span className={styles.scanLabel}>{t('home.scanText')}</span>
                 <span className={styles.scanShortcut}>
                   Ctrl+Shift+T | {t('home.repeat')}: Ctrl+Shift+1
                 </span>
               </Button>
-              {renderModeControls('text')}
             </div>
 
             <div className={styles.modeColumn}>
@@ -246,14 +275,37 @@ const HomePage = (): React.JSX.Element => {
                 className={styles.scanImgBtn ?? ''}
                 icon={<Image size={16} />}
                 onClick={() => void scanWithOverlay('image')}
-                disabled={isScanning || (chatGpt.status === 'signed-in' && !hasModels)}
+                disabled={scanDisabled}
               >
                 <span className={styles.scanLabel}>{t('home.scanImage')}</span>
                 <span className={styles.scanShortcut}>
                   Ctrl+Shift+Y | {t('home.repeat')}: Ctrl+Shift+2
                 </span>
               </Button>
-              {renderModeControls('image')}
+            </div>
+
+            <div className={styles.sharedOptions}>
+              <Select
+                size="small"
+                className={styles.homeModelSelect ?? ''}
+                value={textModelValue || undefined}
+                options={modelOptions}
+                optionFilterProp="searchText"
+                notFoundContent={t('settings.noModels')}
+                onChange={(modelId) => void handleModelChange(modelId ?? '')}
+                disabled={isScanning || !hasModels}
+                placeholder={hasModels ? t('settings.model') : t('settings.noModels')}
+                showSearch
+              />
+              <Select
+                size="small"
+                className={styles.homeThinkingSelect ?? ''}
+                value={textThinkingValue}
+                options={thinkingOptions}
+                onChange={(level) => void handleThinkingChange((level ?? 'low') as ThinkingLevel)}
+                disabled={isScanning}
+                placeholder={t('settings.thinkingLevel')}
+              />
             </div>
           </div>
         ) : (

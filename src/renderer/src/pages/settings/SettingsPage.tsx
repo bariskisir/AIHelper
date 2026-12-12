@@ -2,14 +2,18 @@
  * Renders the reusable settings shell and delegates each category to an isolated section.
  */
 
+import { useSettingsActions } from '@renderer/hooks/useSettingsActions'
 import { useAppDispatch, useAppSelector } from '@renderer/store'
 import { type SettingsSection, setSettingsSection } from '@renderer/store/appSlice'
+import { Tooltip } from 'antd'
 import {
   Cpu,
   Activity,
   Info,
   Inbox,
   Monitor,
+  PanelLeftClose,
+  PanelLeftOpen,
   RefreshCw,
   ScrollText,
   Settings2,
@@ -31,7 +35,11 @@ import UpdatesSettingsSection from './sections/UpdatesSettingsSection'
 const SettingsPage = (): React.JSX.Element => {
   const dispatch = useAppDispatch()
   const section = useAppSelector((state) => state.app.settingsSection)
+  const settings = useAppSelector((state) => state.app.settings)
+  const { saveSettings } = useSettingsActions()
   const { t } = useTranslation()
+  const menuCollapsed = settings.settingsMenuCollapsed
+  const menuToggleLabel = t(menuCollapsed ? 'settings.expandMenu' : 'settings.collapseMenu')
   const menu: Array<{
     key: SettingsSection
     label: string
@@ -81,20 +89,39 @@ const SettingsPage = (): React.JSX.Element => {
     return <GeneralSettingsSection />
   }
 
+  /** Persists the collapsed state of the settings category menu. */
+  const toggleMenu = (): void => {
+    void saveSettings({ settingsMenuCollapsed: !menuCollapsed })
+  }
+
   return (
     <main className={styles.shell}>
-      <aside className={styles.menu}>
-        <div className={styles.menuTitle}>{t('settings.title')}</div>
+      <aside className={`${styles.menu} ${menuCollapsed ? styles.menuCollapsed : ''}`}>
+        <div className={styles.menuHeader}>
+          {!menuCollapsed && <div className={styles.menuTitle}>{t('settings.title')}</div>}
+          <Tooltip title={menuToggleLabel} placement="right">
+            <button
+              type="button"
+              className={styles.menuToggle}
+              aria-label={menuToggleLabel}
+              onClick={toggleMenu}
+            >
+              {menuCollapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
+            </button>
+          </Tooltip>
+        </div>
         {menu.map((item) => (
-          <button
-            type="button"
-            className={`${styles.menuItem} ${section === item.key ? styles.active : ''}`}
-            key={item.key}
-            onClick={() => dispatch(setSettingsSection(item.key))}
-          >
-            {item.icon}
-            {item.label}
-          </button>
+          <Tooltip key={item.key} title={menuCollapsed ? item.label : undefined} placement="right">
+            <button
+              type="button"
+              className={`${styles.menuItem} ${section === item.key ? styles.active : ''}`}
+              aria-label={item.label}
+              onClick={() => dispatch(setSettingsSection(item.key))}
+            >
+              <span className={styles.menuIcon}>{item.icon}</span>
+              <span className={styles.menuLabel}>{item.label}</span>
+            </button>
+          </Tooltip>
         ))}
       </aside>
       {renderSection()}

@@ -93,6 +93,8 @@ export default {
     startMinimizedDescription:
       'Inicia la aplicación oculta en el área de notificación en lugar de mostrar su ventana.',
     title: 'Ajustes',
+    collapseMenu: 'Contraer el menú',
+    expandMenu: 'Expandir el menú',
     general: 'General',
     provider: 'AI',
     aiService: 'Servicio de IA',
@@ -130,6 +132,27 @@ export default {
     connected: 'Conectado',
     refresh: 'Actualizar',
     providers: { chatgpt: 'ChatGPT' },
+    aiProviderBaseUrl: 'URL base de API',
+    aiProviderBaseUrlDescription:
+      'Punto de conexión compatible con OpenAI usado para las solicitudes.',
+    aiProviderApiKey: 'Clave API',
+    aiProviderName: 'Nombre del proveedor',
+    apiKeyConnected: 'Clave API guardada.',
+    apiKeyMissing: 'Añada una clave API para cargar modelos.',
+    aiProviderBalance: 'Saldo',
+    aiProviderBalanceDescription: 'Crédito restante informado por el proveedor.',
+    textModel: 'Modelo de texto',
+    textModelDescription: 'Modelo usado para escaneos de texto.',
+    imageModel: 'Modelo de imagen',
+    imageModelDescription: 'Modelo usado para escaneos de imagen.',
+    useTextModelForImage: 'Usar el modelo de texto también para imágenes',
+    useTextModelForImageDescription:
+      'Los escaneos de imagen usan el modelo de texto; el selector de modelo de imagen está desactivado.',
+    noModels: 'No hay modelos cargados',
+    noModelsDescription: 'Guarde una clave API o actualice para cargar el catálogo de modelos.',
+    addAiProvider: 'Añadir proveedor',
+    deleteAiProviderConfirm: '¿Eliminar este proveedor y su clave API guardada?',
+    aiProviderDeleted: 'Proveedor de IA eliminado.',
     chatGptAccount: 'Cuenta de ChatGPT',
     chatGptNotSignedIn: 'Inicie sesión para usar los modelos de ChatGPT.',
     signIn: 'Iniciar sesión',
@@ -228,5 +251,9 @@ export default {
     runtimeDetails: 'Error de la aplicación: {{details}}',
     translationDetails: 'Error de traducción: {{details}}',
     chatGptRequired: 'Por favor inicie sesión en ChatGPT en Ajustes para comenzar a escanear.',
+    aiProviderKeyRequired:
+      'Añada una clave API para el proveedor seleccionado en Ajustes para comenzar a escanear.',
+    aiProviderModelRequired:
+      'Seleccione un modelo para el proveedor seleccionado en Ajustes para comenzar a escanear.',
   },
 } as const
