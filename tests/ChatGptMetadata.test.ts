@@ -1,18 +1,6 @@
-/**
- * Verifies that normalizeChatGptModels correctly maps raw API payloads to the
- * AiModel[] contract, handles empty / malformed / missing payloads, filters
- * hidden entries, resolves display names, detects image support, and assigns a
- * default model when none is marked.
- */
+﻿import { describe, expect, it } from 'vitest'
+import { normalizeChatGptModels } from '../src/main/ai/ChatGptMetadata'
 
-import { describe, expect, it } from 'vitest'
-import { normalizeChatGptModels } from '../src/main/services/ChatGptMetadata'
-
-// ---------------------------------------------------------------------------
-// Fixtures
-// ---------------------------------------------------------------------------
-
-/** A minimal valid model entry matching the ChatGPT catalog shape. */
 const buildEntry = (overrides: Record<string, unknown> = {}): Record<string, unknown> => ({
   slug: 'gpt-5.1',
   display_name: 'GPT-5.1',
@@ -25,11 +13,7 @@ const buildEntry = (overrides: Record<string, unknown> = {}): Record<string, unk
 
 const validPayload = { models: [buildEntry()] }
 
-// ---------------------------------------------------------------------------
-// Valid payloads
-// ---------------------------------------------------------------------------
-
-describe('normalizeChatGptModels – valid payloads', () => {
+describe('normalizeChatGptModels â€“ valid payloads', () => {
   it('returns a normalized model for a valid payload', () => {
     const result = normalizeChatGptModels(validPayload)
 
@@ -75,7 +59,6 @@ describe('normalizeChatGptModels – valid payloads', () => {
   it('falls back to id as displayName when neither name field is present', () => {
     const entry = buildEntry()
     delete entry.display_name
-    // No displayName or display_name → uses id
     const result = normalizeChatGptModels({ models: [entry] })
     expect(result[0]?.displayName).toBe('gpt-5.1')
   })
@@ -183,11 +166,7 @@ describe('normalizeChatGptModels – valid payloads', () => {
   })
 })
 
-// ---------------------------------------------------------------------------
-// Filtered / hidden models
-// ---------------------------------------------------------------------------
-
-describe('normalizeChatGptModels – filtering', () => {
+describe('normalizeChatGptModels â€“ filtering', () => {
   it('filters out models marked hidden: true', () => {
     const payload = {
       models: [
@@ -219,18 +198,13 @@ describe('normalizeChatGptModels – filtering', () => {
     delete entry.slug
     delete entry.model
     delete entry.id
-    // No id field at all
     const result = normalizeChatGptModels({ models: [entry] })
 
     expect(result).toHaveLength(0)
   })
 })
 
-// ---------------------------------------------------------------------------
-// Malformed / empty payloads
-// ---------------------------------------------------------------------------
-
-describe('normalizeChatGptModels – malformed payloads', () => {
+describe('normalizeChatGptModels â€“ malformed payloads', () => {
   it('returns an empty array for null', () => {
     expect(normalizeChatGptModels(null)).toEqual([])
   })

@@ -1,21 +1,5 @@
-﻿/**
- * Provides consistent formatting helpers for dates and durations.
- */
+import type { ApiBalance, TimeFormat } from '@shared/types'
 
-import type { TimeFormat } from '@shared/types'
-
-/** Formats elapsed milliseconds as mm:ss or hh:mm:ss. */
-export const formatDuration = (milliseconds: number): string => {
-  const totalSeconds = Math.max(0, Math.floor(milliseconds / 1000))
-  const hours = Math.floor(totalSeconds / 3600)
-  const minutes = Math.floor((totalSeconds % 3600) / 60)
-  const seconds = totalSeconds % 60
-  const parts = [minutes.toString().padStart(2, '0'), seconds.toString().padStart(2, '0')]
-  if (hours > 0) parts.unshift(hours.toString().padStart(2, '0'))
-  return parts.join(':')
-}
-
-/** Formats a stored ISO date as DD.MM.YYYY with the preferred 12- or 24-hour clock. */
 export const formatDate = (isoDate: string, timeFormat: TimeFormat): string => {
   const date = new Date(isoDate)
   const day = date.getDate().toString().padStart(2, '0')
@@ -32,3 +16,12 @@ export const formatDate = (isoDate: string, timeFormat: TimeFormat): string => {
 
   return `${day}.${month}.${year} ${localHours.toString().padStart(2, '0')}:${minutes}`
 }
+
+export const formatBalance = (balances: ApiBalance[]): string =>
+  balances
+    .map((entry) => {
+      if (entry.units === 'USD') return `$${entry.amount.toFixed(2)}`
+      if (entry.units === 'CNY') return `¥${entry.amount.toFixed(2)}`
+      return `${entry.amount.toFixed(2)} ${entry.units}`
+    })
+    .join(' · ')

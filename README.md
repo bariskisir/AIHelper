@@ -36,6 +36,15 @@ cd aihelper
 npm run dev
 ```
 
+## API keys
+
+OpenRouter and DeepSeek keys can be provided through environment variables:
+
+- `OPENROUTER_API_KEY`
+- `DEEPSEEK_API_KEY`
+
+Environment keys take precedence over saved keys and are managed outside the app. Other providers are configured in **Settings → AI Service**.
+
 ## Playground
 
 https://www.oxfordonlineenglish.com/english-level-test/vocabulary

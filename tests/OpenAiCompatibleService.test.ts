@@ -1,14 +1,10 @@
-/**
- * Verifies OpenAI-compatible URL, model-catalog, and balance normalization helpers.
- */
-
 import { describe, expect, it } from 'vitest'
 import {
   normalizeOpenAiBaseUrl,
   normalizeOpenAiModels,
   parseDeepSeekBalance,
   parseOpenRouterBalance,
-} from '../src/main/services/OpenAiCompatibleService'
+} from '../src/main/ai/OpenAiCompatibleService'
 
 describe('normalizeOpenAiBaseUrl', () => {
   it('appends a version prefix to bare provider hosts', () => {

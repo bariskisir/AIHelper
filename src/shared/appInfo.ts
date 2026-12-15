@@ -1,7 +1,5 @@
-/**
- * Centralised application identity constants shared between main and renderer processes.
- */
-
+export const APP_ID = 'com.bariskisir.aihelper'
+export const APP_NAME = 'AI Helper'
 export const APP_AUTHOR = 'Barış Kısır'
 export const APP_AUTHOR_URL = 'https://www.bariskisir.com'
 export const APP_REPO = 'bariskisir/aihelper'

@@ -1,8 +1,3 @@
-/**
- * Verifies that selectPreferredModelId correctly picks the preferred model
- * using priority: mini → terra → sol → alphabetical first.
- */
-
 import { describe, expect, it } from 'vitest'
 import { selectPreferredModelId } from '../src/shared/providers'
 import type { AiModel } from '../src/shared/types'
