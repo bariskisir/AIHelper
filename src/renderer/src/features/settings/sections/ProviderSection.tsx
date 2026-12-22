@@ -1,4 +1,9 @@
-import { SERVICE_TIERS, THINKING_LEVELS, VERBOSITY_LEVELS } from '@shared/constants'
+import {
+  isKnownThinkingLevel,
+  SERVICE_TIERS,
+  THINKING_LEVELS,
+  VERBOSITY_LEVELS,
+} from '@shared/constants'
 import {
   DEFAULT_CHATGPT_PROVIDER,
   PROVIDER_API_KEY_ENV_VARS,
@@ -245,7 +250,7 @@ export const ProviderSection = ({ onSettingsChange }: ProviderSectionProps): Rea
       const current =
         mode === 'text' ? activeProvider.textThinkingLevel : activeProvider.imageThinkingLevel
       if (!selected.thinkingVariants.some((variant) => variant.value === current)) {
-        const firstVariant = selected.thinkingVariants[0]?.value as ThinkingLevel | undefined
+        const firstVariant = selected.thinkingVariants[0]?.value
         if (firstVariant) {
           if (mode === 'text') {
             patch.textThinkingLevel = firstVariant
@@ -388,8 +393,10 @@ export const ProviderSection = ({ onSettingsChange }: ProviderSectionProps): Rea
     const thinkingOptions: SelectOption<ThinkingLevel>[] =
       selectedModel && selectedModel.thinkingVariants.length > 0
         ? selectedModel.thinkingVariants.map((variant) => ({
-            value: variant.value as ThinkingLevel,
-            label: variant.value,
+            value: variant.value,
+            label: isKnownThinkingLevel(variant.value)
+              ? t(`settings.thinkingLevels.${variant.value}`)
+              : variant.value,
           }))
         : THINKING_LEVELS.map((level) => ({
             value: level,
@@ -420,17 +427,21 @@ export const ProviderSection = ({ onSettingsChange }: ProviderSectionProps): Rea
               disabled={models.length === 0 || imageFollowsText}
               searchable
               searchPlaceholder={t('settings.searchModels')}
-              renderOption={(option) => {
-                const model = models.find((candidate) => candidate.id === option.value)
-                return (
-                  <span className={styles.modelOption}>
-                    <span className={styles.modelOptionName}>{option.label}</span>
-                    <span className={styles.modelOptionMeta}>
-                      {model ? formatModelMeta(model, settings.uiLanguage) : ''}
-                    </span>
-                  </span>
-                )
-              }}
+              renderOption={
+                isChatGptType
+                  ? undefined
+                  : (option) => {
+                      const model = models.find((candidate) => candidate.id === option.value)
+                      return (
+                        <span className={styles.modelOption}>
+                          <span className={styles.modelOptionName}>{option.label}</span>
+                          <span className={styles.modelOptionMeta}>
+                            {model ? formatModelMeta(model, settings.uiLanguage) : ''}
+                          </span>
+                        </span>
+                      )
+                    }
+              }
               onChange={(modelId) => handleModelChange(mode, modelId)}
             />
           </div>
@@ -447,7 +458,7 @@ export const ProviderSection = ({ onSettingsChange }: ProviderSectionProps): Rea
               options={thinkingOptions}
               disabled={imageFollowsText}
               ariaLabel={t('settings.thinkingLevel')}
-              onChange={(level) => handleThinkingChange(mode, level as ThinkingLevel)}
+              onChange={(level) => handleThinkingChange(mode, level)}
             />
           </div>
         </div>

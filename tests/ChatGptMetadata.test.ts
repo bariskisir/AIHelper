@@ -114,6 +114,22 @@ describe('normalizeChatGptModels â€“ valid payloads', () => {
     expect(result[0]?.thinkingVariants[0]?.value).toBe('xhigh')
   })
 
+  it('keeps arbitrary API-supplied thinking variants without a fixed allowlist', () => {
+    const payload = {
+      models: [
+        buildEntry({
+          supported_reasoning_levels: ['low', { effort: 'super_max_ultra_premium' }],
+        }),
+      ],
+    }
+    const result = normalizeChatGptModels(payload)
+
+    expect(result[0]?.thinkingVariants.map((variant) => variant.value)).toEqual([
+      'low',
+      'super_max_ultra_premium',
+    ])
+  })
+
   it('parses object-shaped thinking variants with effort/value/name and description', () => {
     const payload = {
       models: [

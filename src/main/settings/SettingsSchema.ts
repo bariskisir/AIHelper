@@ -8,7 +8,7 @@ import {
   SERVICE_TIERS,
   SYSTEM_AI_PROVIDER_IDS,
   THEME_MODES,
-  THINKING_LEVELS,
+  THINKING_LEVEL_MAX_LENGTH,
   TIME_FORMATS,
   TRAY_ICON_PRESETS,
   VERBOSITY_LEVELS,
@@ -36,6 +36,8 @@ const systemPromptSchema = z.object({
   type: z.enum(['text', 'image']).optional(),
 })
 
+const thinkingLevelSchema = z.string().trim().min(1).max(THINKING_LEVEL_MAX_LENGTH)
+
 const aiProviderSchema = z
   .object({
     id: z
@@ -50,8 +52,8 @@ const aiProviderSchema = z
     baseUrl: z.string().trim().max(2_000),
     textModel: z.string().trim().max(200),
     imageModel: z.string().trim().max(200),
-    textThinkingLevel: z.enum(THINKING_LEVELS),
-    imageThinkingLevel: z.enum(THINKING_LEVELS),
+    textThinkingLevel: thinkingLevelSchema,
+    imageThinkingLevel: thinkingLevelSchema,
     verbosity: z.enum(VERBOSITY_LEVELS),
     serviceTier: z.enum(SERVICE_TIERS),
   })
@@ -199,6 +201,12 @@ const enumValue = <T extends readonly string[]>(
   fallback: T[number],
 ): T[number] => ((values as readonly unknown[]).includes(value) ? (value as T[number]) : fallback)
 
+const thinkingLevelValue = (value: unknown, fallback: string): string => {
+  if (typeof value !== 'string') return fallback
+  const candidate = value.trim()
+  return candidate && candidate.length <= THINKING_LEVEL_MAX_LENGTH ? candidate : fallback
+}
+
 const normalizeLegacyThinking = (record: Record<string, unknown>): Record<string, unknown> => {
   if (record.thinkingVariant === undefined) return record
   return {
@@ -227,13 +235,11 @@ const normalizeProviderRecord = (
     baseUrl: preset?.baseUrl ?? firstString(record.baseUrl),
     textModel: firstString(record.textModel, record.model, preset?.textModel),
     imageModel: firstString(record.imageModel, record.model, preset?.imageModel),
-    textThinkingLevel: enumValue(
-      THINKING_LEVELS,
+    textThinkingLevel: thinkingLevelValue(
       record.textThinkingLevel ?? record.thinkingVariant,
       preset?.textThinkingLevel ?? DEFAULT_SETTINGS.aiProviders[0]?.textThinkingLevel ?? 'low',
     ),
-    imageThinkingLevel: enumValue(
-      THINKING_LEVELS,
+    imageThinkingLevel: thinkingLevelValue(
       record.imageThinkingLevel ?? record.thinkingVariant,
       preset?.imageThinkingLevel ?? DEFAULT_SETTINGS.aiProviders[0]?.imageThinkingLevel ?? 'low',
     ),
@@ -253,13 +259,11 @@ const migrateAiProviders = (persisted: Record<string, unknown>): AiProviderConfi
   const legacyChatGpt: Partial<AiProviderConfig> = {
     textModel: firstString(persisted.textModel, persisted.chatGptModel),
     imageModel: firstString(persisted.imageModel, persisted.chatGptModel),
-    textThinkingLevel: enumValue(
-      THINKING_LEVELS,
+    textThinkingLevel: thinkingLevelValue(
       persisted.textThinkingLevel ?? persisted.chatGptThinkingLevel,
       'low',
     ),
-    imageThinkingLevel: enumValue(
-      THINKING_LEVELS,
+    imageThinkingLevel: thinkingLevelValue(
       persisted.imageThinkingLevel ?? persisted.chatGptThinkingLevel,
       'low',
     ),

@@ -123,6 +123,29 @@ describe('SettingsSchema', () => {
     expect(() => settingsPatchSchema.parse({})).toThrow()
   })
 
+  it('accepts and preserves arbitrary model-provided thinking levels', () => {
+    const aiProviders = DEFAULT_SETTINGS.aiProviders.map((provider) =>
+      provider.id === 'chatgpt'
+        ? {
+            ...provider,
+            textThinkingLevel: 'super_max_ultra_premium',
+            imageThinkingLevel: 'super_max_ultra_premium',
+          }
+        : provider,
+    )
+    const parsed = settingsPatchSchema.parse({ aiProviders })
+    expect(parsed.aiProviders?.[0]?.textThinkingLevel).toBe('super_max_ultra_premium')
+    expect(parsed.aiProviders?.[0]?.imageThinkingLevel).toBe('super_max_ultra_premium')
+
+    const persisted = parsePersistedSettings({
+      ...structuredClone(DEFAULT_SETTINGS),
+      aiProviders,
+    })
+    const chatGpt = persisted.aiProviders.find((provider) => provider.id === 'chatgpt')
+    expect(chatGpt?.textThinkingLevel).toBe('super_max_ultra_premium')
+    expect(chatGpt?.imageThinkingLevel).toBe('super_max_ultra_premium')
+  })
+
   it('enforces tray dependencies and provider integrity', () => {
     expect(() =>
       settingsSchema.parse({

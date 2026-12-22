@@ -10,7 +10,6 @@ import type {
   SESSION_FORMATS,
   SHORTCUT_ACTIONS,
   THEME_MODES,
-  THINKING_LEVELS,
   TIME_FORMATS,
   TRAY_ICON_PRESETS,
   VERBOSITY_LEVELS,
@@ -27,7 +26,7 @@ export type SessionFormat = (typeof SESSION_FORMATS)[number]
 export type LogLevel = (typeof LOG_LEVELS)[number]
 export type ScanMode = (typeof SCAN_MODES)[number]
 export type AiProviderType = (typeof AI_PROVIDER_TYPES)[number]
-export type ThinkingLevel = (typeof THINKING_LEVELS)[number]
+export type ThinkingLevel = string
 export type VerbosityLevel = (typeof VERBOSITY_LEVELS)[number]
 export type ServiceTier = (typeof SERVICE_TIERS)[number]
 export type ShortcutAction = (typeof SHORTCUT_ACTIONS)[number]

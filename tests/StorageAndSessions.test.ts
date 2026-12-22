@@ -60,6 +60,41 @@ describe('SettingsStore & SessionStore', () => {
     expect(loaded.textSystemPromptPreset).toBe('text-solver')
   })
 
+  it('persists arbitrary model-provided thinking levels in settings', async () => {
+    const dir = await createTempDir()
+    const store = new SettingsStore(dir)
+    await store.initialize()
+    const current = await store.loadSettings()
+    const aiProviders = current.aiProviders.map((provider) =>
+      provider.id === 'chatgpt'
+        ? {
+            ...provider,
+            textThinkingLevel: 'super_max_ultra_premium',
+            imageThinkingLevel: 'super_max_ultra_premium',
+          }
+        : provider,
+    )
+
+    await store.updateSettings({ aiProviders })
+    const loaded = await store.loadSettings()
+    const chatGpt = loaded.aiProviders.find((provider) => provider.id === 'chatgpt')
+    expect(chatGpt?.textThinkingLevel).toBe('super_max_ultra_premium')
+    expect(chatGpt?.imageThinkingLevel).toBe('super_max_ultra_premium')
+  })
+
+  it('persists arbitrary model-provided thinking levels in sessions', async () => {
+    const dir = await createTempDir()
+    const store = new SessionStore(dir)
+    await store.initialize()
+    const session = await store.createSession()
+
+    const updated = await store.setSessionItem(
+      session.id,
+      createItem({ thinkingLevel: 'super_max_ultra_premium' }),
+    )
+    expect(updated.item?.thinkingLevel).toBe('super_max_ultra_premium')
+  })
+
   it('manages scan sessions, summaries, renames, and exports', async () => {
     const dir = await createTempDir()
     const store = new SessionStore(dir)

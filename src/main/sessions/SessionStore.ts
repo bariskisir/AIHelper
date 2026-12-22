@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { mkdir, readdir, readFile, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { SCAN_MODES, THINKING_LEVELS, VERBOSITY_LEVELS } from '@shared/constants'
+import { SCAN_MODES, THINKING_LEVEL_MAX_LENGTH, VERBOSITY_LEVELS } from '@shared/constants'
 import type { SessionDocument, SessionItem, SessionSummary } from '@shared/types'
 import { z } from 'zod'
 
@@ -10,7 +10,7 @@ const sessionItemSchema = z.object({
   scanMode: z.enum(SCAN_MODES),
   provider: z.string().trim().min(1).max(100),
   model: z.string().max(200),
-  thinkingLevel: z.enum(THINKING_LEVELS),
+  thinkingLevel: z.string().trim().min(1).max(THINKING_LEVEL_MAX_LENGTH),
   verbosity: z.enum(VERBOSITY_LEVELS),
   systemPromptPreset: z.string().max(100),
   systemPromptText: z.string().max(10_000),

@@ -1,4 +1,4 @@
-import { THINKING_LEVELS } from '@shared/constants'
+import { isKnownThinkingLevel, THINKING_LEVELS } from '@shared/constants'
 import { selectPreferredModelId } from '@shared/providers'
 import type { AiProviderConfig, AppSettingsPatch, ScanMode, ThinkingLevel } from '@shared/types'
 import { Copy, FileText, Image as ImageIcon, Send, Square, X } from 'lucide-react'
@@ -101,8 +101,10 @@ export const ScanWorkspace = (): React.JSX.Element => {
   const thinkingOptions: SelectOption<ThinkingLevel>[] =
     selectedModel && selectedModel.thinkingVariants.length > 0
       ? selectedModel.thinkingVariants.map((variant) => ({
-          value: variant.value as ThinkingLevel,
-          label: variant.value,
+          value: variant.value,
+          label: isKnownThinkingLevel(variant.value)
+            ? t(`settings.thinkingLevels.${variant.value}`)
+            : variant.value,
         }))
       : THINKING_LEVELS.map((level) => ({
           value: level,
@@ -127,7 +129,7 @@ export const ScanWorkspace = (): React.JSX.Element => {
     if (model?.thinkingVariants.length) {
       const current = activeProvider.textThinkingLevel
       if (!model.thinkingVariants.some((variant) => variant.value === current)) {
-        const first = model.thinkingVariants[0]?.value as ThinkingLevel | undefined
+        const first = model.thinkingVariants[0]?.value
         if (first) {
           patch.textThinkingLevel = first
           if (settings.useTextModelForImage) patch.imageThinkingLevel = first
@@ -226,7 +228,7 @@ export const ScanWorkspace = (): React.JSX.Element => {
               options={thinkingOptions}
               ariaLabel={t('settings.thinkingLevel')}
               disabled={scanning}
-              onChange={(level) => changeThinking(level as ThinkingLevel)}
+              onChange={(level) => changeThinking(level)}
             />
           </div>
         </div>

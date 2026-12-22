@@ -25,7 +25,21 @@ export const LOG_LEVELS = ['error', 'warn', 'info', 'debug', 'verbose'] as const
 export const SCAN_MODES = ['text', 'image'] as const
 export const AI_PROVIDER_TYPES = ['chatgpt', 'openai'] as const
 export const SYSTEM_AI_PROVIDER_IDS = ['chatgpt', 'openrouter', 'deepseek'] as const
-export const THINKING_LEVELS = ['off', 'low', 'medium', 'high', 'xhigh'] as const
+export const THINKING_LEVELS = [
+  'off',
+  'none',
+  'minimal',
+  'low',
+  'medium',
+  'high',
+  'xhigh',
+  'max',
+  'ultra',
+  'persistent',
+] as const
+export const THINKING_LEVEL_MAX_LENGTH = 100
+export const isKnownThinkingLevel = (value: string): value is (typeof THINKING_LEVELS)[number] =>
+  (THINKING_LEVELS as readonly string[]).includes(value)
 export const VERBOSITY_LEVELS = ['low', 'medium', 'high'] as const
 export const SERVICE_TIERS = ['normal', 'fast'] as const
 export const SHORTCUT_ACTIONS = ['scan-text', 'scan-image', 'repeat-text', 'repeat-image'] as const
